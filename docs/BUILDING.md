@@ -25,6 +25,18 @@ through gitee.com.
 ./build.sh probe --host              # the host simulator: "probe/build/host/dice probe_host" SCRIPT OUTDIR
 ```
 
+## In the browser
+
+The firmware itself on a simulated FM-1, compiled to WebAssembly (fm1-base's emulator). `tools/wasm/emcc` stands in
+for Emscripten with the system's clang and wasi-libc (Ubuntu: `apt install clang lld wasi-libc
+libclang-rt-18-dev-wasm32`):
+
+```
+PATH=$PWD/tools/wasm:$PATH ./build.sh probe --web     # probe/build/emu/: index.html, app.wasm, worklet.js
+```
+
+There WiFi joins a made-up network and DICE PROBE plays a run out with made-up numbers, which the screen says.
+
 ## Install
 
 ```

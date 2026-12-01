@@ -308,8 +308,10 @@ static void draw_main(void)
     row(7, t, C_TXT, v, C_TXT);
     if (r->b_total)
         put(put_int(put(put_ms(put(t, "  TLS "), r->b_tls), "  "), (int32_t)kbs(r->b_bytes, r->b_total)), " KB/S");
+    else if (r->b_files)
+        put(put_int(put(t, "  "), (int32_t)r->b_files), " FILE DI 8");
     else
-        put(put_int(t, (int32_t)r->b_files), r->b_files ? " FILE DI 8" : "  -");
+        put(t, "  -");
     row(8, t, C_MID, 0, 0);
     /* 3: one long file, the body alone */
     put_kb(put(t, "3 FILE LUNGO  "), r->c_bytes ? r->c_bytes : 323u * 1024u);
@@ -451,11 +453,43 @@ void app_frame(void)
 }
 
 #ifdef PLAT_HOST
-/* the host simulator has no lwIP (net.c is the device's): the fetch answers at once */
-static net_res_t host_res = {0, 3, "", 60, 90, 700, 1100, 19237, 650, 5200, 428287, 8, 3000, 330754, 150000};
+/* the host simulator and the browser have no lwIP (net.c is the device's): a run is played out in about four seconds,
+ * the tests one after the other, with made-up numbers that say so (they time nothing) */
+static const net_res_t SIM = {0, 3, "numeri simulati, non misure", 60, 90, 700, 1100, 19237, 650, 5200, 428287, 8,
+                              3000, 330754, 150000};
+static net_res_t host_res;
+static uint32_t sim_at;
+static int sim_on;
 uint32_t shim_heap_used = 120000, shim_heap_peak = 150000;
 const uint32_t shim_heap_size = 278528;
-int net_fetch(void) { return 0; }
-int net_busy(void) { return 0; }
-const net_res_t *net_result(void) { return &host_res; }
+int net_fetch(void)
+{
+    sim_at = plat_ms();
+    sim_on = 1;
+    return 0;
+}
+int net_busy(void) { return sim_on && plat_ms() - sim_at < 4000u; }
+const net_res_t *net_result(void)
+{
+    uint32_t t = plat_ms() - sim_at;
+    memset(&host_res, 0, sizeof host_res);
+    copy(host_res.why, SIM.why, sizeof host_res.why);
+    if (!sim_on)
+        return &host_res;
+    host_res.step = t < 1100u ? 1 : t < 2400u ? 2 : t < 4000u ? 3 : 0;
+    if (t >= 1100u) {                    /* 1 done */
+        host_res.a_dns = SIM.a_dns, host_res.a_tcp = SIM.a_tcp, host_res.a_tls = SIM.a_tls;
+        host_res.a_total = SIM.a_total, host_res.a_bytes = SIM.a_bytes, host_res.done = 1;
+    }
+    host_res.b_files = t < 1100u ? 0 : t >= 2400u ? 8u : (t - 1100u) * 8u / 1300u;
+    if (t >= 2400u) {                    /* 2 done */
+        host_res.b_tls = SIM.b_tls, host_res.b_total = SIM.b_total, host_res.b_bytes = SIM.b_bytes;
+        host_res.done = 2;
+    }
+    if (t >= 4000u) {                    /* 3 done */
+        host_res.c_total = SIM.c_total, host_res.c_bytes = SIM.c_bytes, host_res.done = 3;
+        host_res.peak = SIM.peak;
+    }
+    return &host_res;
+}
 #endif
