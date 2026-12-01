@@ -8,7 +8,7 @@ others keeps its own licence, which the GPL allows:
 | The FM-1 platform: hardware layer, WiFi, build, web installer | `base/` (a git submodule) | MPL-2.0, see `base/LICENSING.md` |
 | The HTTPS connection, adapted from fm1-radio's `net/radio_net.c` by way of COSMOS | `probe/net.c` | MPL-2.0 |
 | COSMOS PROBE's screens and WiFi pages (by the COSMOS contributors, GPL-3.0-or-later there) | `probe/app.c`, `probe/app.h` | GPL-3.0-only here |
-| The stand-in for emcc for the browser build (by the COSMOS contributors, GPL-3.0-or-later there) | `tools/wasm/emcc` | GPL-3.0-only here |
+| The stand-in for emcc for the browser build, from COSMOS | `tools/wasm/emcc` | GPL-3.0-or-later |
 | BearSSL, with fm1-radio's yields to WiFi's tasks in `src/ec/ec_p256_m31.c` and `src/inner.h` | `third_party/bearssl/` | MIT (`LICENSE.txt`) |
 | Terminus font | `base/assets/fonts/` | SIL OFL 1.1 |
 
