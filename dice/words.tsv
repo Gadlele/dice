@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# DICE's words for a screen reader (fm1-reader): the text on the screen <TAB> what to say.
+# url: https://gadlele.github.io/dice/words/
+DICE	dice
+BPM	b p m

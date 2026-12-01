@@ -21,7 +21,10 @@ through gitee.com.
 ## Build
 
 ```
+./build.sh dice                      # dice/build/dice.fwsc, identity FM-1_7300
 ./build.sh probe                     # "probe/build/dice probe.fwsc", identity FM-1_7400
+./build.sh dice --host               # the host simulator: dice/build/host/dice_host SCRIPT OUTDIR; its sounds from
+                                     # a folder of sample-pi's drums/one-shots (DICE_SAMPLES, default samples/)
 ./build.sh probe --host              # the host simulator: "probe/build/host/dice probe_host" SCRIPT OUTDIR
 ```
 
@@ -32,15 +35,25 @@ for Emscripten with the system's clang and wasi-libc (Ubuntu: `apt install clang
 libclang-rt-18-dev-wasm32`):
 
 ```
-PATH=$PWD/tools/wasm:$PATH ./build.sh probe --web     # probe/build/emu/: index.html, app.wasm, worklet.js
+PATH=$PWD/tools/wasm:$PATH ./build.sh dice --web      # dice/build/emu/: index.html, app.wasm, worklet.js
+PATH=$PWD/tools/wasm:$PATH ./build.sh probe --web     # probe/build/emu/
 ```
 
-There WiFi joins a made-up network and DICE PROBE plays a run out with made-up numbers, which the screen says.
+There WiFi joins a made-up network; DICE's sounds are made up by a few lines of synthesis and DICE PROBE plays a run
+out with made-up numbers, which the screens say.
+
+## Tests
+
+```
+cc -O1 -o conv_test tests/conv_test.c && ./conv_test -n 17640 PATH/TO/sample-pi/drums/one-shots/*/*.flac
+```
+
+conv.c on every file, fed in pieces as the network would: a sound, its length, its peak.
 
 ## Install
 
 ```
-python3 base/tools/fm1_install.py "probe/build/dice probe.fwsc"
+python3 base/tools/fm1_install.py dice/build/dice.fwsc
 ```
 
 Then install your usual firmware again the usual way.

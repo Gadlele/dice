@@ -1,0 +1,20 @@
+# DICE: a drum machine that fetches its sounds over WiFi (base/tools/build.py; ./build.sh dice)
+name = "DICE"
+id_prefix = "FM-1_73"          # package identity: dev FM-1_7300, releases FM-1_73XXYYZZ
+usb_manufacturer = "DICE"
+usb_product = "DICE FM-1"
+wifi = true
+usb_audio_in = false           # the RAM goes to WiFi
+usb_audio_out = false
+words = "words.tsv"
+font_full = ["M"]              # FONT_M with lower case: the password's big character shows as typed
+vendored = ["third_party/"]    # BearSSL and dr_flac
+# the network code (net.c, with conv.c and dr_flac in it) and BearSSL, built as the SDK builds code that talks lwIP
+net = ["net.c", "third_party/bearssl/src/**/*.c"]
+net_include = ["third_party/bearssl/inc", "third_party/bearssl/src", "."]
+# BearSSL on a bare 32-bit chip: no OS randomness or clock (the app seeds it), no x86 / POWER8 code, no unaligned access
+net_cflags = ["-DBR_USE_UNIX_TIME=0", "-DBR_USE_WIN32_TIME=0", "-DBR_USE_URANDOM=0", "-DBR_USE_GETENTROPY=0",
+              "-DBR_USE_WIN32_RAND=0", "-DBR_RDRAND=0", "-DBR_AES_X86NI=0", "-DBR_SSE2=0", "-DBR_POWER8=0",
+              "-DBR_64=0", "-DBR_INT128=0", "-DBR_UMUL128=0", "-DBR_LE_UNALIGNED=0", "-DBR_BE_UNALIGNED=0"]
+repo = "https://github.com/Gadlele/dice"
+licence = "GPL-3.0-only"
