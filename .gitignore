@@ -1,4 +1,4 @@
 build/
 __pycache__/
 probe/web/
-dice/web/
+dice/web/words/

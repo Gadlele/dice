@@ -291,9 +291,10 @@ int dice_take_old(snd_t *s)
 }
 
 /* for BearSSL's random generator and the dice: the clocks and MASTER, mixed */
+static uint32_t entropy_carry = 0x9E3779B9u;   /* (the browser seeds it: its clocks run the same every time) */
 void dice_entropy(uint8_t *p, unsigned n)
 {
-    static uint32_t carry = 0x9E3779B9u;
+    uint32_t carry = entropy_carry;
     uint32_t h = carry ^ plat_ms();
     unsigned i, k;
     for (i = 0; i < n; i++) {
@@ -304,7 +305,7 @@ void dice_entropy(uint8_t *p, unsigned n)
         }
         p[i] = (uint8_t)(h ^ (h >> 8) ^ (h >> 16) ^ (h >> 24));
     }
-    carry = h;
+    entropy_carry = h;
 }
 
 /* ---- the UI */
@@ -645,10 +646,6 @@ static void draw_main(void)
     q = put(put(t, LANE[l].name), "  ");
     if (ld.state[l] == LS_LOADING)
         put(q, "loading...");
-#ifdef PLAT_WEB
-    else if (slot[l].cur.d)
-        put(q, "synth (no network)");
-#endif
     else if (ui.pick[l] >= 0) {
         const char *p = LANE[l].pool[ui.pick[l]], *f = p;
         while (*p)
@@ -787,18 +784,15 @@ void app_frame(void)
 }
 
 #ifdef PLAT_HOST
-/* ---- the host simulator and the browser: no lwIP (net.c is the device's). On the computer the sounds come from a
- * folder of sample-pi's one-shots (DICE_SAMPLES, default samples/), through the same conv.c; in the browser, which
- * has no files, from a few lines of synthesis, so the page plays */
+/* ---- the host simulator and the browser: no lwIP (net.c is the device's); the same conv.c makes the sounds. On the
+ * computer the files come from a folder of sample-pi's one-shots (DICE_SAMPLES, default samples/); in the browser
+ * the page fetches them (web/emu/app.js: from GitHub, as the FM-1 does, or from a copy beside the page where GitHub
+ * cannot be reached) and the worklet hands the bytes in (web/emu/app_worklet.js, the dice_web_* below) */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "conv.c"
-int net_busy(void) { return 0; }
 
-#ifdef PLAT_WEB
-#include "fastmath.h"
-#else
 typedef struct {
     const uint8_t *p;
     size_t n, at;
@@ -812,34 +806,87 @@ static int host_rd(void *ctx, void *b, unsigned k)
     m->at += k;
     return (int)k;
 }
-#endif
 
 #ifdef PLAT_WEB
-static int16_t *synth(int l, uint32_t n)   /* a drum of each kind, made up */
+/* (plat_host.c makes __attribute__ nothing, for the device's sections: back for these exports, then away again) */
+#pragma push_macro("__attribute__")
+#undef __attribute__
+#define DICE_EXPORT __attribute__((used, visibility("default")))
+static struct {
+    load_t what[NLANE];
+    uint32_t want, sent, left, t0;
+} web;
+int net_busy(void) { return web.left != 0; }
+int net_load(uint32_t mask, const load_t *what)
 {
-    int16_t *x = malloc(n * 2u);
-    uint32_t i, r = 0x1234567u + (uint32_t)l * 977u;
-    float ph = 0.0f;
-    for (i = 0; i < n; i++) {
-        float t = (float)i / LANE_RATE, env, s, nz;
-        r ^= r << 13, r ^= r >> 17, r ^= r << 5;
-        nz = (float)(int32_t)r / 2147483648.0f;
-        switch (l) {
-        case 0: env = fm_expf(-t * 9.0f); ph += (45.0f + 140.0f * fm_expf(-t * 30.0f)) / LANE_RATE; s = fm_sinf(ph * 6.2831853f) * env; break;
-        case 1: env = fm_expf(-t * 18.0f); ph += 190.0f / LANE_RATE; s = (0.5f * fm_sinf(ph * 6.2831853f) + 0.7f * nz) * env; break;
-        case 2: env = fm_expf(-(t - 0.012f * fm_floorf(t / 0.012f)) * 300.0f) * (t < 0.036f ? 1.0f : fm_expf(-(t - 0.036f) * 25.0f)); s = nz * env; break;
-        case 3: env = fm_expf(-t * 60.0f); s = nz * env; break;
-        case 4: env = fm_expf(-t * 6.0f); s = nz * env * 0.8f; break;
-        case 5: env = fm_expf(-t * 8.0f); ph += (110.0f + 60.0f * fm_expf(-t * 20.0f)) / LANE_RATE; s = fm_sinf(ph * 6.2831853f) * env; break;
-        case 6: env = fm_expf(-t * 25.0f); ph += 800.0f / LANE_RATE; s = (fm_sinf(ph * 6.2831853f) > 0 ? 0.6f : -0.6f) * env; break;
-        default: env = fm_expf(-t * 3.0f); ph += 523.0f / LANE_RATE; s = (0.4f * fm_sinf(ph * 6.2831853f) + 0.3f * fm_sinf(ph * 6.2831853f * 2.76f) + 0.3f * nz) * env; break;
+    snd_t old;
+    int l;
+    if (web.left || !mask)
+        return -1;
+    while (dice_take_old(&old))
+        free(old.d);
+    for (l = 0; l < NLANE; l++) {
+        web.what[l] = what[l];
+        if (mask >> l & 1u) {
+            dice_loading(l);
+            web.left++;
         }
-        x[i] = (int16_t)(s * 26000.0f);
     }
-    return x;
+    web.want = mask;
+    web.sent = 0;
+    web.t0 = plat_ms();
+    return 0;
 }
-#endif
-
+static void web_one_done(void)
+{
+    if (web.left && !--web.left) {
+        web.want = 0;
+        dice_done(plat_ms() - web.t0);
+    }
+}
+/* the worklet's: the next lane to fetch (lane + 1, 0 none), its path on raw.githubusercontent.com */
+DICE_EXPORT int dice_web_want(void)
+{
+    int l;
+    for (l = 0; l < NLANE; l++)
+        if ((web.want >> l & 1u) && !(web.sent >> l & 1u)) {
+            web.sent |= 1u << l;
+            return l + 1;
+        }
+    return 0;
+}
+DICE_EXPORT const char *dice_web_path(int l) { return l >= 0 && l < NLANE && web.what[l].path ? web.what[l].path : ""; }
+DICE_EXPORT uint8_t *dice_web_buf(uint32_t n) { return malloc(n ? n : 1u); }
+DICE_EXPORT void dice_web_seed(uint32_t s) { entropy_carry ^= s; }   /* the page's randomness, at the start */
+/* a file came (buf from dice_web_buf, freed here); from_copy: from the copy beside the page, not from GitHub */
+DICE_EXPORT void dice_web_got(int l, uint8_t *buf, uint32_t n, uint32_t ms, int from_copy)
+{
+    host_mem_t m = {buf, n, 0};
+    snd_t s;
+    char why[32] = "";
+    if (l < 0 || l >= NLANE) {
+        free(buf);
+        return;
+    }
+    if (conv_flac(host_rd, &m, web.what[l].maxn, web.what[l].level, &s, why, sizeof why) == 0) {
+        dice_got(l, s, ms, n);
+        if (from_copy)
+            copy(ld.why[l], "a copy: no GitHub here", sizeof ld.why[l]);
+    } else {
+        dice_failed(l, why);
+    }
+    free(buf);
+    web_one_done();
+}
+DICE_EXPORT void dice_web_fail(int l, int not_found)
+{
+    if (l >= 0 && l < NLANE)
+        dice_failed(l, not_found ? "not found" : "no network");
+    web_one_done();
+}
+#pragma pop_macro("__attribute__")
+#else
+int net_busy(void) { return 0; }
 int net_load(uint32_t mask, const load_t *what)
 {
     uint32_t t0 = plat_ms();
@@ -848,47 +895,31 @@ int net_load(uint32_t mask, const load_t *what)
     while (dice_take_old(&old))
         free(old.d);
     for (l = 0; l < NLANE; l++) {
+        const char *dir = getenv("DICE_SAMPLES"), *p;
+        char path[512], why[32] = "";
+        static uint8_t buf[1 << 20];
+        host_mem_t m = {buf, 0, 0};
         snd_t s;
-        char why[32] = "";
+        FILE *f;
         if (!(mask >> l & 1u))
             continue;
         dice_loading(l);
-#ifdef PLAT_WEB
-        {
-            uint32_t n = what[l].maxn;
-            int16_t *x = synth(l, n);
-            s.d = malloc((n + 1u) / 2u);
-            s.n = n;
-            ima_encode(x, n, s.d);
-            free(x);
-            dice_got(l, s, 0, 0);
-            copy(ld.why[l], "browser: sounds made up", sizeof ld.why[l]);
+        p = strstr(what[l].path, "one-shots/");
+        snprintf(path, sizeof path, "%s/%s", dir ? dir : "samples", p ? p + 10 : what[l].path);
+        f = fopen(path, "rb");
+        if (!f) {
+            dice_failed(l, "no file");
+            continue;
         }
-#else
-        {
-            const char *dir = getenv("DICE_SAMPLES"), *p = strstr(what[l].path, "one-shots/");
-            char path[512];
-            FILE *f;
-            snprintf(path, sizeof path, "%s/%s", dir ? dir : "samples", p ? p + 10 : what[l].path);
-            f = fopen(path, "rb");
-            if (!f) {
-                dice_failed(l, "no file");
-                continue;
-            }
-            {
-                static uint8_t buf[1 << 20];
-                size_t n = fread(buf, 1, sizeof buf, f);
-                host_mem_t m = {buf, n, 0};
-                fclose(f);
-                if (conv_flac(host_rd, &m, what[l].maxn, what[l].level, &s, why, sizeof why) == 0)
-                    dice_got(l, s, 1, (uint32_t)n);
-                else
-                    dice_failed(l, why);
-            }
-        }
-#endif
+        m.n = fread(buf, 1, sizeof buf, f);
+        fclose(f);
+        if (conv_flac(host_rd, &m, what[l].maxn, what[l].level, &s, why, sizeof why) == 0)
+            dice_got(l, s, 1, (uint32_t)m.n);
+        else
+            dice_failed(l, why);
     }
     dice_done(plat_ms() - t0);
     return 0;
 }
+#endif
 #endif

@@ -39,8 +39,15 @@ PATH=$PWD/tools/wasm:$PATH ./build.sh dice --web      # dice/build/emu/: index.h
 PATH=$PWD/tools/wasm:$PATH ./build.sh probe --web     # probe/build/emu/
 ```
 
-There WiFi joins a made-up network; DICE's sounds are made up by a few lines of synthesis and DICE PROBE plays a run
-out with made-up numbers, which the screens say.
+There WiFi joins a made-up network. DICE's downloads go through the page (`dice/web/emu/app.js`, with
+`app_worklet.js` passing the bytes in): from GitHub as on the FM-1, and the same conv.c makes the sounds. A page that
+cannot reach GitHub (a sandboxed one) takes the files from a copy beside it, made by
+
+```
+tools/emu_copy.py PATH/TO/sample-pi/drums/one-shots dice/build/emu    # dice/build/emu/copy/: the FLACs in JSON
+```
+
+and the screen says "a copy: no GitHub here". DICE PROBE plays a run out with made-up numbers, which its screen says.
 
 ## Tests
 
