@@ -64,3 +64,16 @@ python3 base/tools/fm1_install.py dice/build/dice.fwsc
 ```
 
 Then install your usual firmware again the usual way.
+
+## A release and its site
+
+```
+./build.sh dice --release 0.1                         # dice/build/dice-0.1.fwsc, identity FM-1_73000100
+./build.sh probe --release 0.1                        # "probe/build/dice probe-0.1.fwsc", FM-1_74000100
+PATH=$PWD/tools/wasm:$PATH ./build.sh dice --web      # the emulator, for try/
+tools/make_pages.py dice/build/dice-0.1.fwsc "probe/build/dice probe-0.1.fwsc" 0.1 \
+    PATH/TO/sample-pi/drums/one-shots OUT              # the site: push OUT as the gh-pages branch
+```
+
+GitHub Pages serves the gh-pages branch once the repository is public and Settings › Pages › Build and deployment
+says "Deploy from a branch", gh-pages, / (root): https://gadlele.github.io/dice/ (install/, probe/install/, try/).
