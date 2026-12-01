@@ -1,29 +1,42 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) 2026 the DICE contributors; the WiFi pages are COSMOS PROBE's (the COSMOS contributors) */
+ * Copyright (C) 2026 the DICE contributors; the WiFi pages are COSMOS PROBE's (the COSMOS contributors); the
+ * pattern generator follows Fantasma 2.0's (Gadlele, after JIANT's EUCLID and MUTATE) */
 /* DICE (app.h). Part of the unity build (device/unity.c), after the platform: gfx.c is in scope.
  *
  * The panel:
- *   white keys   the 16 steps of the lane picked: a step on or off
+ *   white keys   the 16 steps of the page shown, for the lane picked: a step on or off
  *   black keys   the first eight pick a lane (and play its sound)
+ *   OCT- OCT+    the page of 16 steps (1..4: 64 steps)
  *   SELECT       the lane, too
- *   KNOB1 KNOB2  the tempo, the steps in the pattern (1..16)
+ *   KNOB1 KNOB2  the tempo (50..220), the steps in the pattern (1..64)
+ *   KNOB3 KNOB4  the reverb's send, the delay's send          ALGORITHM  the delay's time (1/16 1/8 1/8. 1/4)
  *   PLAY         start, stop
  *   REC          the dice: every lane not locked gets a new sound
- *   FX           a new sound for the lane picked (locked or not)
+ *   ARP          a new sound for the lane picked (locked or not)
  *   SAVE         lock the lane picked: the dice leaves it
  *   HOME         clear the lane's steps
+ *   FX (held)    PUNCH-IN (fx.c): the white keys hold effects, black keys 1..8 mute lanes, the knobs are macros
+ *   SEQ          the PATTERN page (Fantasma 2.0's generator): EUCLID and MUTATE, OCT+ the pattern dice, OCT- back
  *   SEL          the WiFi networks (and the password)      GLO  WiFi on or off
- * The keys light the lane's steps; the step playing blinks.
+ * The keys light the lane's steps on the page; the step playing blinks.
  *
  * The sound: a voice a lane, its IMA ADPCM at 22.05 kHz decoded as it plays and drawn out to 44.1 kHz (each
- * sample, then the halfway point to the next); the closed hat chokes the open one. The sequencer counts samples
- * in the render, so it keeps time to the sample whatever the screen does. New sounds come from net.c's task: a
- * lane's next sound waits in pend until the render takes it at a block's start (and lets the old one go to old,
- * for that task to free): neither side waits on the other. */
+ * sample, then the halfway point to the next), at its step's level; the closed hat chokes the open one. The mix
+ * goes through fx.c (the delay, the reverb, PUNCH-IN), then MASTER. The sequencer counts samples in the render, so
+ * it keeps time to the sample whatever the screen does. New sounds come from net.c's task: a lane's next sound
+ * waits in pend until the render takes it at a block's start (and lets the old one go to old, for that task to
+ * free): neither side waits on the other. */
+#ifdef PLAT_HOST
+#include <string.h>                      /* (the device has memset and memcpy from felucca-bsp's libc.c) */
+#endif
 #include "dice.h"
+#include "fastmath.h"
 #ifndef PLAT_HOST
+extern void *malloc(unsigned long n);
 extern void free(void *p);
 #endif
+extern uint32_t shim_heap_used, shim_heap_peak;   /* (the platform's heap: WiFi's, the sounds', the effects') */
+extern const uint32_t shim_heap_size;
 
 /* ---- the catalog: sample-pi's one-shots by kind, as FLAC on GitHub */
 #define SP_DIR "/alex-esc/sample-pi/f14596be37abf227bf77d198c9b0b60d9eb4dca9/drums/one-shots/"
@@ -60,7 +73,7 @@ typedef struct {
     const char *name;                    /* on the screen, 5 characters */
     const char *const *pool;
     uint8_t npool;
-    uint16_t ms;                         /* the longest a sound may be */
+    uint16_t ms;                         /* the longest a sound may be (the RAM: about 35 KB a kit in all) */
     int16_t level;                       /* its peak, /256 */
     uint16_t pat;                        /* the steps at the start, bit 0 the first */
     uint16_t rgb;
@@ -77,9 +90,9 @@ static const lane_def_t LANE[NLANE] = {
     {"HAT O", P_HATO, NP(P_HATO), 500, 140, PAT("..............x."), RGB(95, 180, 232)},
     {"TOM", P_TOM, NP(P_TOM), 450, 218, PAT(".............x.x"), RGB(176, 146, 255)},
     {"PERC", P_PERC, NP(P_PERC), 300, 180, PAT("...x.....x....x."), RGB(212, 232, 106)},
-    {"CYM", P_CYM, NP(P_CYM), 800, 140, PAT("x..............."), RGB(232, 226, 208)},
+    {"CYM", P_CYM, NP(P_CYM), 600, 140, PAT("x..............."), RGB(232, 226, 208)},
 };
-enum { L_HATC = 3, L_HATO = 4 };
+enum { L_KICK = 0, L_SNARE = 1, L_HATC = 3, L_HATO = 4, L_PERC = 6 };
 
 /* ---- the lanes' sounds, between net.c's task and the render */
 typedef struct {
@@ -91,19 +104,25 @@ typedef struct {
 static slot_t slot[NLANE];
 
 /* ---- the voices and the sequencer (the render's) */
+#define NSTEP 64
+#define VEL_ON 100                       /* a step set by hand; FEEL makes softer ones, an accent 127 */
 typedef struct {
     const uint8_t *d;
     uint32_t n, pos;
-    int32_t pred, idx, prev, cur;
+    int32_t pred, idx, prev, cur, g;     /* (g: its step's level, Q15) */
     uint8_t on, odd;
     uint8_t kill;                        /* a choke: the samples left of its fade */
 } voice_t;
 static voice_t voice[NLANE];
 static volatile uint8_t trig[NLANE];     /* the main loop's: play this lane now */
 static volatile uint8_t playing, restart;
-static volatile uint16_t steps[NLANE];
+static volatile uint8_t vel[NLANE][NSTEP];   /* each lane's steps: 0 off, else the level (1..127) */
 static volatile uint8_t len = 16, bpm = 112, playhead;
+static volatile uint32_t seq_loops;      /* the pattern's turns since the start (MUTATE counts them) */
 static uint32_t spos;
+static int32_t mg[NLANE] = {32768, 32768, 32768, 32768, 32768, 32768, 32768, 32768};   /* the mutes' ramps, Q15 */
+
+#include "fx.c"
 
 static const int16_t STEP[89] = {
     7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107,
@@ -113,18 +132,19 @@ static const int16_t STEP[89] = {
     29794, 32767};
 static const int8_t IDX[8] = {-1, -1, -1, -1, 2, 4, 6, 8};
 
-static void voice_start(int l)
+static void voice_start(int l, int32_t v)
 {
-    voice_t *v = &voice[l];
+    voice_t *vo = &voice[l];
     if (!slot[l].cur.d)
         return;
-    v->d = slot[l].cur.d;
-    v->n = slot[l].cur.n;
-    v->pos = 0;
-    v->pred = v->idx = v->prev = v->cur = 0;
-    v->odd = 0;
-    v->kill = 0;
-    v->on = 1;
+    vo->d = slot[l].cur.d;
+    vo->n = slot[l].cur.n;
+    vo->pos = 0;
+    vo->pred = vo->idx = vo->prev = vo->cur = 0;
+    vo->g = v * 258;                     /* (127: full) */
+    vo->odd = 0;
+    vo->kill = 0;
+    vo->on = 1;
     if (l == L_HATC && voice[L_HATO].on && !voice[L_HATO].kill)
         voice[L_HATO].kill = 128;
 }
@@ -161,12 +181,15 @@ static int32_t voice_next(voice_t *v)
         if (!--v->kill)
             v->on = 0;
     }
-    return out;
+    return (out * v->g) >> 15;
 }
+
+#define MIX_N 128u
+static int32_t mixbuf[MIX_N] PLAT_POOL;
 
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
-    uint32_t i, sps = 44100u * 60u / ((uint32_t)bpm * 4u);
+    uint32_t i, j, sps = 44100u * 60u / ((uint32_t)bpm * 4u);
     int l;
     for (l = 0; l < NLANE; l++) {        /* a new sound waiting: in, and the old one out */
         slot_t *s = &slot[l];
@@ -180,7 +203,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         }
         if (trig[l]) {
             trig[l] = 0;
-            voice_start(l);
+            voice_start(l, VEL_ON);
         }
     }
     if (restart) {
@@ -188,26 +211,44 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         spos = 0;
         playhead = 0;
     }
-    for (i = 0; i < n; i++) {
-        int32_t mix = 0;
-        if (playing) {
-            if (spos == 0) {
-                uint32_t p = playhead;
-                for (l = 0; l < NLANE; l++)
-                    if (steps[l] >> p & 1u)
-                        voice_start(l);
+    for (j = 0; j < n; j += MIX_N) {     /* in pieces of MIX_N: the voices, the effects, MASTER */
+        uint32_t m = n - j < MIX_N ? n - j : MIX_N;
+        for (i = 0; i < m; i++) {
+            int32_t mix = 0;
+            if (playing) {
+                if (spos == 0) {
+                    uint32_t p = playhead;
+                    for (l = 0; l < NLANE; l++)
+                        if (vel[l][p])
+                            voice_start(l, vel[l][p]);
+                }
+                if (++spos >= sps) {
+                    spos = 0;
+                    if (playhead + 1u >= len) {
+                        playhead = 0;
+                        seq_loops++;
+                    } else {
+                        playhead = (uint8_t)(playhead + 1u);
+                    }
+                }
             }
-            if (++spos >= sps) {
-                spos = 0;
-                playhead = (uint8_t)((playhead + 1u) % (len ? len : 1u));
+            for (l = 0; l < NLANE; l++) {
+                int32_t t = (perf_mute >> l) & 1u ? 0 : 32768;
+                if (mg[l] != t)
+                    mg[l] += clamp(t - mg[l], -FX_SLOPE, FX_SLOPE);
+                if (voice[l].on) {
+                    int32_t o = voice_next(&voice[l]);
+                    mix += mg[l] == 32768 ? o : (o * (mg[l] >> 1)) >> 14;
+                }
             }
+            mixbuf[i] = mix;
         }
-        for (l = 0; l < NLANE; l++)
-            if (voice[l].on)
-                mix += voice_next(&voice[l]);
-        mix = mix * (int32_t)master_q12 / 32;
-        lr[2 * i] = mix;
-        lr[2 * i + 1] = mix;
+        fx_block(mixbuf, m);
+        for (i = 0; i < m; i++) {
+            int32_t x = fx_clip(mixbuf[i], 262143) * (int32_t)(master_q12 >> 2) / 8;   /* (as before: x * MASTER / 32) */
+            lr[2 * (j + i)] = x;
+            lr[2 * (j + i) + 1] = x;
+        }
     }
 }
 
@@ -217,12 +258,6 @@ void app_panic(void)
     playing = 0;
     for (l = 0; l < NLANE; l++)
         voice[l].on = 0;
-}
-void app_init(void)
-{
-    int l;
-    for (l = 0; l < NLANE; l++)
-        steps[l] = LANE[l].pat;
 }
 
 /* ---- net.c's side of the lanes (its task) */
@@ -234,6 +269,7 @@ static struct {
     volatile uint32_t kit_ms;            /* the last load, all of it */
     volatile uint8_t kit_n, kit_got;     /* its lanes, and how many came */
     volatile uint8_t done;               /* a load ended (the main loop says so) */
+    uint32_t peak;                       /* the heap's most during the last load, bytes */
 } ld;
 
 void dice_loading(int lane)
@@ -275,6 +311,7 @@ void dice_failed(int lane, const char *why)
 void dice_done(uint32_t ms)
 {
     ld.kit_ms = ms;
+    ld.peak = shim_heap_peak;
     ld.done = 1;
 }
 int dice_take_old(snd_t *s)
@@ -307,6 +344,163 @@ void dice_entropy(uint8_t *p, unsigned n)
     }
     entropy_carry = h;
 }
+static uint32_t rnd(void)
+{
+    uint8_t b[4];
+    dice_entropy(b, 4);
+    return (uint32_t)b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24;
+}
+static uint32_t rnd_n(uint32_t n) { return n ? rnd() % n : 0u; }
+
+/* ---- PATTERN: Fantasma 2.0's generator (its drum_gen.c and SEQ TOOLS' helpers, on DICE's steps). EUCLID: DENS
+ * (0 off: the steps are yours; 1..8 a whole kit as euclidean rhythms, sparse to busy), ROT (the pattern turned),
+ * LANE (ALL the kit; one lane: DENS its hits, eighths of the length). MUTATE: EVERY (off, 1 2 4 8 16 turns of the
+ * pattern), AMOUNT (how many hits move, come or go), MODE (ORBIT from the pattern dialled, DRIFT from the last),
+ * FEEL (steps between the beats softer; an accent on the first kick). OCT+ DICE: a new pattern at random, the drum
+ * machine way; OCT- back to the pattern dialled (the anchor, gone at power-off) */
+static const uint8_t DG_KIT[8][NLANE] = {
+    /* KICK SNARE CLAP HATC HATO TOM PERC CYM */
+    {1, 0, 0, 0, 0, 0, 0, 0}, {2, 1, 0, 0, 0, 0, 0, 0}, {2, 1, 0, 4, 0, 0, 0, 0}, {3, 2, 0, 4, 0, 0, 1, 0},
+    {3, 2, 1, 6, 1, 0, 1, 0}, {4, 2, 1, 8, 1, 1, 2, 1}, {5, 3, 1, 10, 2, 1, 3, 1}, {6, 4, 2, 12, 2, 2, 4, 2},
+};
+static const uint8_t DG_OFF16[NLANE] = {0, 4, 12, 2, 6, 10, 3, 7};   /* the snare on the backbeat, the hats off it */
+static const uint8_t DG_EVERY_N[6] = {0, 1, 2, 4, 8, 16};
+static struct {
+    uint8_t dens, rot, every, amt, feel, lane, mode;   /* lane 0 ALL, 1..8 one; mode 0 ORBIT, 1 DRIFT */
+    uint8_t has_anchor;
+    uint32_t seen;                       /* the turns counted at the last mutation */
+} gen = {.amt = 40, .feel = 48};
+static uint8_t anchor[NLANE][NSTEP] PLAT_POOL;
+
+static void g_hit(uint32_t i, uint32_t l, int how)            /* 0 off, 1 on, 2 the other way */
+{
+    if (i >= NSTEP || l >= NLANE)
+        return;
+    vel[l][i] = how == 2 ? (vel[l][i] ? 0 : VEL_ON) : how ? (vel[l][i] ? vel[l][i] : VEL_ON) : 0;
+}
+static uint32_t g_per(uint32_t k16, uint32_t n) { return !k16 ? 0u : k16 * n < 16u ? 1u : (k16 * n + 8u) / 16u; }
+static void g_euclid(uint32_t n, uint32_t l, uint32_t k, uint32_t rot, uint32_t mir)
+{
+    uint32_t i;
+    for (i = 0; k && i < n; i++)
+        if ((i * k) % n < k)
+            g_hit(((mir ? n - i : i) + rot) % n, l, 1);
+}
+static void g_clear(uint32_t n, uint32_t l)
+{
+    uint32_t i;
+    for (i = 0; i < n; i++)
+        g_hit(i, l, 0);
+}
+static void g_lane_rnd(uint32_t n, uint32_t l)                /* SEQ TOOLS' RANDOM, the drum machine way */
+{
+    g_clear(n, l);
+    if (l == L_KICK)
+        g_euclid(n, l, g_per(3u + rnd_n(3), n), 0, rnd_n(2));
+    else if (l == L_SNARE)
+        g_euclid(n, l, g_per(2, n), 4u % n, 0);
+    else if (l == L_HATC)
+        g_euclid(n, l, g_per(8u + rnd_n(5), n), rnd_n(2), 0);
+    else if (!rnd_n(l == L_HATO ? 2u : 3u))
+        g_euclid(n, l, g_per(1u + rnd_n(2), n), l == L_HATO ? (2u + 4u * rnd_n(4)) % n : rnd_n(n), 0);
+    if (l == L_SNARE && !rnd_n(3))
+        g_hit(rnd_n(n), l, 1);                                  /* (a ghost snare now and then) */
+}
+static void g_feel(void)
+{
+    uint32_t n = len, i, l, f = gen.feel;
+    for (l = 0; l < NLANE; l++)
+        for (i = 0; i < n; i++) {
+            if (!vel[l][i])
+                continue;
+            vel[l][i] = (uint8_t)(i % 4u == 0u ? 100u : i % 2u == 0u ? 100u - f / 4u : 100u - f / 2u);
+            if (i == 0u && l == L_KICK && f > 20u)
+                vel[l][i] = 127;                                /* (the kick on 1) */
+        }
+}
+static void g_keep(void)
+{
+    memcpy(anchor, (const void *)vel, sizeof anchor);
+    gen.has_anchor = 1;
+}
+static void g_write(void)                                       /* the euclid as dialled: it becomes the anchor */
+{
+    uint32_t n = len, d = gen.dens, rot = gen.rot, l;
+    if (!d)
+        return;
+    if (!gen.lane) {
+        for (l = 0; l < NLANE; l++) {
+            g_clear(n, l);
+            g_euclid(n, l, g_per(DG_KIT[d - 1u][l], n), (DG_OFF16[l] * n / 16u + rot) % n, 0);
+        }
+    } else {
+        l = gen.lane - 1u;
+        g_clear(n, l);
+        g_euclid(n, l, (d * n + 7u) / 8u, (DG_OFF16[l] * n / 16u + rot) % n, 0);
+    }
+    g_feel();
+    g_keep();
+}
+static void g_mutate(void)
+{
+    uint32_t n = len, i, l, k, moves, hits = 0;
+    if (!gen.has_anchor)
+        g_keep();
+    if (!gen.mode)                                              /* ORBIT: from the anchor */
+        memcpy((void *)vel, anchor, sizeof anchor);
+    for (l = 0; l < NLANE; l++)
+        for (i = 0; i < n; i++)
+            hits += vel[l][i] != 0;
+    moves = (hits * gen.amt + 126u) / 127u;
+    for (k = 0; k < moves; k++) {                               /* a hit moves a step either way */
+        i = rnd_n(n);
+        l = rnd_n(NLANE);
+        if (!vel[l][i] || (!i && l == L_KICK))
+            continue;
+        g_hit(i, l, 0);
+        g_hit((i + (rnd_n(2) ? 1u : n - 1u)) % n, l, 1);
+    }
+    for (k = 0; k < (moves + 1u) / 2u; k++)                     /* hats and percussion come and go */
+        g_hit(rnd_n(n), rnd_n(3) == 0u ? L_PERC : L_HATC, 2);
+    g_feel();
+}
+static void g_dice(void)
+{
+    uint32_t l;
+    if (!gen.has_anchor)
+        g_keep();
+    for (l = 0; l < NLANE; l++)
+        g_lane_rnd(len, l);
+    g_feel();
+}
+static void g_back(void)
+{
+    if (gen.has_anchor)
+        memcpy((void *)vel, anchor, sizeof anchor);
+}
+static void g_poll(void)                                       /* MUTATE when its turns have come round */
+{
+    uint32_t ev = DG_EVERY_N[gen.every < 6u ? gen.every : 0u], now = seq_loops;
+    if (!ev || !playing) {
+        gen.seen = now;
+        return;
+    }
+    if (now - gen.seen >= ev) {
+        gen.seen = now;
+        g_mutate();
+    }
+}
+
+void app_init(void)
+{
+    int l, i;
+    for (l = 0; l < NLANE; l++)
+        for (i = 0; i < 16; i++)
+            vel[l][i] = (LANE[l].pat >> i & 1u) ? VEL_ON : 0;
+    fx_init();                           /* the effects' buffers, before WiFi takes the heap */
+    rv_send = 24;
+    dl_send = 0;
+}
 
 /* ---- the UI */
 #define C_TXT C_WHITE
@@ -315,6 +509,7 @@ void dice_entropy(uint8_t *p, unsigned n)
 #define C_CELL RGB(38, 42, 54)
 #define C_CELL4 RGB(58, 64, 80)
 #define C_SELBG RGB(26, 30, 42)
+#define C_ON RGB(255, 181, 71)
 #define ROW 13
 
 static const uint8_t WHITE[16] = PLAT_WHITE_KEYS;
@@ -324,13 +519,15 @@ static const char CHARS[] = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXY
 static const uint8_t GROUP[] = {0, 26, 52, 62};   /* abc ABC 123 #+= */
 #define NCHARS (sizeof CHARS - 1u)
 static const char *const STATE[] = {"OFF", "STARTING", "ON", "JOINING", "ADDRESS", "CONNECTED", "FAILED"};
-enum { S_MAIN, S_NETS, S_PASS };
+enum { S_MAIN, S_NETS, S_PASS, S_GEN };
 
 static struct {
     int screen;
     uint32_t btn, keys;
     int sel;                             /* the lane picked */
+    int page;                            /* the page of 16 steps on the white keys */
     uint8_t lock;                        /* lanes the dice leaves */
+    uint8_t fx;                          /* FX is held: PUNCH-IN */
     int8_t pick[NLANE];                  /* each lane's sound in its pool, -1 none */
     char path[NLANE][120];
     int wnet;                            /* the network picked in the scan's list */
@@ -378,6 +575,7 @@ static char *put_sec(char *d, uint32_t ms)   /* "2.3 S" */
     *d++ = '.';
     return put(put_int(d, (int32_t)(ms % 1000u / 100u)), " S");
 }
+static char *put_kb(char *d, uint32_t b) { return put(put_int(d, (int32_t)(b / 1024u)), "K"); }
 
 void app_say(const char *a, const char *b)
 {
@@ -385,13 +583,6 @@ void app_say(const char *a, const char *b)
     copy(ui.msg[1], b, sizeof ui.msg[1]);
     ui.msg_until = plat_ms() + 1800u;
     ui.redraw = 1;
-}
-
-static uint32_t rnd(void)
-{
-    uint8_t b[4];
-    dice_entropy(b, 4);
-    return (uint32_t)b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24;
 }
 
 /* new sounds for the lanes in mask, each different from the one it has */
@@ -446,55 +637,142 @@ static void join(const char *ssid, const char *pass)
     }
 }
 
+static int pages(void) { return (len + 15) / 16; }
+
 static void input(void)
 {
-    uint32_t btn = plat_buttons(), down = btn & ~ui.btn, keys = plat_keys(), kdown = keys & ~ui.keys;
-    int32_t e = plat_enc(EN_SELECT), g = plat_enc(EN_ALGO), k1 = plat_enc(EN_K1), k2 = plat_enc(EN_K2);
-    int i;
+    uint32_t btn = plat_buttons(), down = btn & ~ui.btn, keys = plat_keys(), kdown = keys & ~ui.keys,
+             kup = ui.keys & ~keys;
+    int32_t e = plat_enc(EN_SELECT), g = plat_enc(EN_ALGO), k1 = plat_enc(EN_K1), k2 = plat_enc(EN_K2),
+            k3 = plat_enc(EN_K3), k4 = plat_enc(EN_K4);
+    int i, fx = (btn >> B_FX & 1u) && (ui.screen == S_MAIN || ui.screen == S_GEN);
     ui.btn = btn;
     ui.keys = keys;
-    if (e || g || k1 || k2 || down || kdown)
+    if (e || g || k1 || k2 || k3 || k4 || down || kdown || kup)
         ui.redraw = 1;
     if (down >> B_GLO & 1u) {
         int on = plat_wifi_state() == WIFI_OFF;
         plat_wifi_on(on);
         app_say("WIFI", on ? "ON" : "OFF");
     }
-    if (ui.screen == S_MAIN) {
-        for (i = 0; i < 16; i++)
+    if (down >> B_PLAY & 1u && ui.screen != S_PASS) {
+        if (!playing) {
+            restart = 1;
+            perf_start();
+        }
+        playing = !playing;
+    }
+    /* PUNCH-IN: FX held */
+    if (fx) {
+        uint8_t m = 0;
+        for (i = 0; i < 16; i++) {
             if (kdown >> WHITE[i] & 1u)
-                steps[ui.sel] ^= (uint16_t)(1u << i);
+                perf_press(PF_MAP[i], 1);
+            if (kup >> WHITE[i] & 1u)
+                perf_press(PF_MAP[i], 0);
+        }
+        for (i = 0; i < NLANE; i++)
+            if (keys >> BLACK[i] & 1u)
+                m |= (uint8_t)(1u << i);
+        perf_mute = m;
+        perf_k[0] = (int8_t)clamp(perf_k[0] + k1 * 4, -100, 100);
+        perf_k[1] = (int8_t)clamp(perf_k[1] + k2 * 4, 0, 100);
+        perf_k[2] = (int8_t)clamp(perf_k[2] + k3 * 4, 0, 100);
+        perf_k[3] = (int8_t)clamp(perf_k[3] + k4 * 4, 0, 100);
+        ui.fx = 1;
+        return;
+    }
+    if (ui.fx) {                         /* FX let go: every effect, mute and macro back to rest */
+        ui.fx = 0;
+        perf_held = 0;
+        perf_mute = 0;
+        perf_k[0] = perf_k[1] = perf_k[2] = perf_k[3] = 0;
+        ui.redraw = 1;
+    }
+    if (ui.screen == S_MAIN || ui.screen == S_GEN) {
+        for (i = 0; i < 16; i++)
+            if (kdown >> WHITE[i] & 1u) {
+                uint32_t st = (uint32_t)ui.page * 16u + (uint32_t)i;
+                vel[ui.sel][st] = vel[ui.sel][st] ? 0 : VEL_ON;
+            }
         for (i = 0; i < NLANE; i++)
             if (kdown >> BLACK[i] & 1u) {
                 ui.sel = i;
                 trig[i] = 1;
             }
-        if (e)
-            ui.sel = (int)clamp(ui.sel + e, 0, NLANE - 1);
-        if (k1)
-            bpm = (uint8_t)clamp((int32_t)bpm + k1, 50, 220);
-        if (k2)
-            len = (uint8_t)clamp((int32_t)len + k2, 1, 16);
-        if (down >> B_PLAY & 1u) {
-            if (!playing)
-                restart = 1;
-            playing = !playing;
-        }
         if (down >> B_REC & 1u)
             roll(0xFFu & ~(uint32_t)ui.lock);
-        if (down >> B_FX & 1u)
+        if (down >> B_ARP & 1u)
             roll(1u << ui.sel);
         if (down >> B_SAVE & 1u) {
             ui.lock ^= (uint8_t)(1u << ui.sel);
             app_say(LANE[ui.sel].name, ui.lock >> ui.sel & 1u ? "LOCKED" : "UNLOCKED");
         }
-        if (down >> B_HOME & 1u)
-            steps[ui.sel] = 0;
+        if (down >> B_SEQ & 1u)
+            ui.screen = ui.screen == S_GEN ? S_MAIN : S_GEN;
         if (down >> B_SEL & 1u) {
             ui.screen = S_NETS;
             ui.wnet = 0;
             if (plat_wifi_scan() != 0)
                 app_say("WIFI IS OFF", "GLO TURNS IT ON");
+            return;
+        }
+    }
+    if (ui.screen == S_MAIN) {
+        if (e)
+            ui.sel = (int)clamp(ui.sel + e, 0, NLANE - 1);
+        if (k1)
+            bpm = (uint8_t)clamp((int32_t)bpm + k1, 50, 220);
+        if (k2) {                        /* longer: the new steps repeat the pattern there was */
+            uint32_t old = len, nl = (uint32_t)clamp((int32_t)len + k2, 1, NSTEP), st, l;
+            for (st = old; st < nl; st++)
+                for (l = 0; l < NLANE; l++)
+                    vel[l][st] = vel[l][st % old];
+            len = (uint8_t)nl;
+        }
+        if (k3)
+            rv_send = (uint8_t)clamp((int32_t)rv_send + k3 * 2, 0, 127);
+        if (k4)
+            dl_send = (uint8_t)clamp((int32_t)dl_send + k4 * 2, 0, 127);
+        if (g)
+            dl_div = (uint8_t)clamp((int32_t)dl_div + g, 0, 3);
+        if (down >> B_OCTUP & 1u)
+            ui.page++;
+        if (down >> B_OCTDN & 1u)
+            ui.page--;
+        if (down >> B_HOME & 1u)
+            for (i = 0; i < NSTEP; i++)
+                vel[ui.sel][i] = 0;
+    } else if (ui.screen == S_GEN) {
+        int w = 0;
+        if (k1) { gen.dens = (uint8_t)clamp((int32_t)gen.dens + k1, 0, 8); w = 1; }
+        if (k2) { gen.rot = (uint8_t)clamp((int32_t)gen.rot + k2, 0, NSTEP - 1); w = 1; }
+        if (e) { gen.lane = (uint8_t)clamp((int32_t)gen.lane + e, 0, NLANE); w = 1; }
+        if (k3)
+            gen.every = (uint8_t)clamp((int32_t)gen.every + k3, 0, 5);
+        if (k4)
+            gen.amt = (uint8_t)clamp((int32_t)gen.amt + k4 * 4, 0, 127);
+        if (g) {
+            gen.feel = (uint8_t)clamp((int32_t)gen.feel + g * 4, 0, 127);
+            g_feel();
+        }
+        if (w)
+            g_write();
+        if (down >> B_HOME & 1u) {
+            gen.mode ^= 1u;
+            app_say("MUTATE", gen.mode ? "DRIFT" : "ORBIT");
+        }
+        if (down >> B_OCTUP & 1u) {
+            g_dice();
+            app_say("DICE", "A NEW PATTERN");
+        }
+        if (down >> B_OCTDN & 1u) {
+            if (gen.has_anchor) {
+                g_back();
+                app_say("BACK", "TO THE PATTERN");
+            } else {
+                app_say("NOTHING", "TO GO BACK TO");
+            }
         }
     } else if (ui.screen == S_NETS) {
         if (e) {
@@ -542,36 +820,50 @@ static void input(void)
         else if (down >> B_SAVE & 1u)
             app_say("TOO SHORT", "WPA2: 8 OR MORE");
     }
+    ui.page = clamp(ui.page, 0, pages() - 1);
 }
 void app_input_only(void) { input(); }
 
-/* ---- lights: the lane's steps on the white keys, the step playing blinking; the lane picked on its black key, the
- * lanes with a sound dim */
+/* ---- lights: the page's steps of the lane on the white keys, the step playing blinking; the lane picked on its black
+ * key, the lanes with a sound dim. With FX held: the effects on, the lanes muted */
 static void lights(void)
 {
-    uint32_t keys = 0, dimk = 0, btn = 0, dimb = 1u << B_REC, mid = 0, h;
-    uint16_t st = steps[ui.sel];
+    uint32_t keys = 0, dimk = 0, btn = 0, dimb = 1u << B_REC, mid = 0, h, base = (uint32_t)ui.page * 16u;
     int i;
-    for (i = 0; i < 16; i++) {
-        if (i >= len)
-            continue;
-        if (st >> i & 1u)
-            keys |= 1u << WHITE[i];
+    if (ui.fx) {
+        for (i = 0; i < 16; i++)
+            if (PF_MAP[i] < PF_N && (pf.act >> PF_MAP[i] & 1u))
+                keys |= 1u << WHITE[i];
+            else if (PF_MAP[i] < PF_N && (perf_avail() >> PF_MAP[i] & 1u))
+                dimk |= 1u << WHITE[i];
+        for (i = 0; i < NLANE; i++)
+            if (perf_mute >> i & 1u)
+                keys |= 1u << BLACK[i];
+            else
+                dimk |= 1u << BLACK[i];
+        btn |= 1u << B_FX;
+    } else {
+        for (i = 0; i < 16; i++)
+            if (base + (uint32_t)i < len && vel[ui.sel][base + (uint32_t)i])
+                keys |= 1u << WHITE[i];
+        if (playing && playhead >= base && playhead < base + 16u) {
+            uint32_t p = 1u << WHITE[playhead - base];
+            if (keys & p)
+                keys &= ~p;              /* a step on goes dark as it plays */
+            else
+                mid |= p;
+        }
+        for (i = 0; i < NLANE; i++)
+            if (slot[i].cur.d)
+                dimk |= 1u << BLACK[i];
+        keys |= 1u << BLACK[ui.sel];
+        if (ui.lock >> ui.sel & 1u)
+            btn |= 1u << B_SAVE;
+        if (ui.screen == S_GEN)
+            btn |= 1u << B_SEQ;
     }
-    if (playing) {
-        uint32_t p = 1u << WHITE[playhead % 16u];
-        if (keys & p)
-            keys &= ~p;                  /* a step on goes dark as it plays */
-        else
-            mid |= p;
+    if (playing)
         btn |= 1u << B_PLAY;
-    }
-    for (i = 0; i < NLANE; i++)
-        if (slot[i].cur.d)
-            dimk |= 1u << BLACK[i];
-    keys |= 1u << BLACK[ui.sel];
-    if (ui.lock >> ui.sel & 1u)
-        btn |= 1u << B_SAVE;
     h = keys * 31u + dimk * 7u + btn * 3u + mid;
     if (h != ui.lights) {
         ui.lights = h;
@@ -589,35 +881,46 @@ static void row(int y, const char *t, uint16_t c, const char *right, uint16_t rc
         cv_text(236 - text_w(&FONT_XS, right), 0, &FONT_XS, right, rc);
     cv_blit(0, (uint32_t)y);
 }
+static uint16_t dim(uint16_t c)                              /* a colour at half */
+{
+    return (uint16_t)(((c >> 1) & 0x7BEFu));
+}
 
 #define LANE_Y 24
 #define LANE_H 20
 #define CELL_X 50
 #define CELL_W 11
 
-static void draw_main(void)
+static void draw_top(const char *title)
 {
-    char t[48], v[32], *q;
-    int l, i, st = plat_wifi_state();
-    uint32_t now = plat_ms();
-    /* the top: the name, the tempo, the length; the WiFi */
+    char t[48], v[32];
+    int st = plat_wifi_state();
     cv_begin(240, 20, C_BLACK);
-    cv_text(4, 2, &FONT_S, "DICE", APP_SPLASH_RGB);
-    put(put_int(put(put_int(t, bpm), " BPM  "), len), len == 1 ? " STEP" : " STEPS");
-    cv_text(56, 4, &FONT_XS, t, C_TXT);
+    cv_text(4, 2, &FONT_S, title, APP_SPLASH_RGB);
+    {
+        char *q = put(put_int(put(put_int(t, bpm), " BPM "), len), " ST");
+        if (pages() > 1)
+            put_int(put(put_int(put(q, " P"), ui.page + 1), "/"), pages());
+    }
+    cv_text(4 + text_w(&FONT_S, title) + 8, 4, &FONT_XS, t, C_TXT);
     v[0] = 0;
     if (net_busy())
-        put(put_int(put(put_int(v, ld.kit_got), "/"), ld.kit_n), " LOADING");
+        put(put_int(put(put_int(v, ld.kit_got), "/"), ld.kit_n), " LOAD");
     else if (st == WIFI_CONNECTED)
         put(v, "WIFI");
     else
         put(v, st >= 0 && st <= WIFI_FAILED ? STATE[st] : "?");
     cv_text(236 - text_w(&FONT_XS, v), 4, &FONT_XS, v, st == WIFI_CONNECTED ? C_MID : C_LOW);
     cv_blit(0, 0);
-    /* the lanes */
+}
+
+static void draw_lanes(void)
+{
+    int l, i;
+    uint32_t now = plat_ms(), base = (uint32_t)ui.page * 16u;
     for (l = 0; l < NLANE; l++) {
         int sel = l == ui.sel, ls = ld.state[l];
-        uint16_t bg = sel ? C_SELBG : C_BLACK, s = steps[l];
+        uint16_t bg = sel ? C_SELBG : C_BLACK;
         cv_begin(240, LANE_H, bg);
         if (sel)
             cv_rect(0, 0, 2, LANE_H, LANE[l].rgb);
@@ -627,22 +930,30 @@ static void draw_main(void)
         if (ui.lock >> l & 1u)
             cv_rect(40, 7, 5, 5, C_TXT);
         for (i = 0; i < 16; i++) {
+            uint32_t st = base + (uint32_t)i;
             int32_t x = CELL_X + i * CELL_W;
-            uint16_t c;
-            if (i >= len)
-                c = C_BLACK;
-            else if (s >> i & 1u)
-                c = LANE[l].rgb;
+            uint8_t v = vel[l][st];
+            if (st >= len)
+                continue;
+            if (v)
+                cv_rect(x, v >= 90 ? 4 : 8, CELL_W - 2, v >= 90 ? 12 : 8, v >= 90 ? LANE[l].rgb : dim(LANE[l].rgb));
             else
-                c = i % 4 == 0 ? C_CELL4 : C_CELL;
-            cv_rect(x, 4, CELL_W - 2, 12, c);
-            if (playing && i == playhead)
+                cv_rect(x, 4, CELL_W - 2, 12, st % 4u == 0u ? C_CELL4 : C_CELL);
+            if (playing && st == playhead)
                 cv_rect(x, 17, CELL_W - 2, 2, C_TXT);
         }
         cv_blit(0, (uint32_t)(LANE_Y + l * LANE_H));
     }
-    /* the bottom: the lane picked, the last load, the keys */
-    l = ui.sel;
+}
+
+static void draw_main(void)
+{
+    char t[48], v[32], *q;
+    int l = ui.sel;
+    uint32_t now = plat_ms();
+    draw_top("DICE");
+    draw_lanes();
+    /* the bottom: the lane picked; the last load or what went wrong; the effects; the keys */
     q = put(put(t, LANE[l].name), "  ");
     if (ld.state[l] == LS_LOADING)
         put(q, "loading...");
@@ -657,30 +968,116 @@ static void draw_main(void)
     v[0] = 0;
     if (slot[l].cur.d)
         put_sec(v, slot[l].cur.n * 1000u / LANE_RATE);
-    row(LANE_Y + NLANE * LANE_H + 4, t, C_TXT, v, C_MID);
-    t[0] = 0;
+    row(LANE_Y + NLANE * LANE_H + 2, t, C_TXT, v, C_MID);
+    v[0] = 0;
     if (ld.why[l][0])                    /* what went wrong with this lane's last sound */
         put(put(t, "  "), ld.why[l]);
-    else if (ld.kit_n && !net_busy()) {  /* the last load: how many came, how long it took */
-        q = put_int(put(t, "  LOADED "), ld.kit_got);
-        q = put(put_int(put(q, " OF "), ld.kit_n), " IN ");
-        put_sec(q, ld.kit_ms);
+    else if (!fx_ok)
+        put(t, "  NO RAM FOR THE EFFECTS");
+    else {
+        q = put_int(put(t, "  REV "), rv_send);
+        q = put_int(put(q, "  DLY "), dl_send);
+        put(put(q, " "), DL_NAME[dl_div]);
     }
-    row(LANE_Y + NLANE * LANE_H + 4 + ROW, t, C_MID, 0, 0);
+    if (ld.kit_n && !net_busy())         /* the last load: how many came, how long it took */
+        put_sec(put(put_int(put(put_int(v, ld.kit_got), "/"), ld.kit_n), " IN "), ld.kit_ms);
+    row(LANE_Y + NLANE * LANE_H + 2 + ROW, t, C_MID, v, C_MID);
     if (now < ui.msg_until)
-        row(240 - ROW - 2, ui.msg[0], C_TXT, ui.msg[1], C_MID);
+        row(240 - ROW - 1, ui.msg[0], C_TXT, ui.msg[1], C_MID);
     else
-        row(240 - ROW - 2, "REC DICE  FX LANE  SAVE LOCK", C_LOW, "SEL WIFI", C_LOW);
+        row(240 - ROW - 1, "REC DICE ARP LANE FX PUNCH", C_LOW, "SEQ PATTERN", C_LOW);
+}
+
+/* FX held: the map of the white keys, the mutes, the macros */
+static void draw_fx(void)
+{
+    int i;
+    char t[48];
+    draw_top("PUNCH IN");
+    for (i = 0; i < 8; i++) {            /* two columns: keys 1..8 and 9..16 */
+        int c;
+        cv_begin(240, 18, C_BLACK);
+        for (c = 0; c < 2; c++) {
+            uint32_t k = (uint32_t)(i + 8 * c), e = PF_MAP[k];
+            int32_t x = 4 + c * 118;
+            uint16_t col = e >= PF_N ? C_LOW : (pf.act >> e & 1u) ? C_BLACK : (perf_avail() >> e & 1u) ? C_TXT : C_LOW;
+            if (e < PF_N && (pf.act >> e & 1u))
+                cv_rect(x - 2, 1, 114, 16, C_ON);
+            put(put(put_int(t, (int32_t)k + 1), " "), e < PF_N ? PF_NAME[e] : "-");
+            cv_text(x, 3, &FONT_XS, t, col);
+        }
+        cv_blit(0, (uint32_t)(24 + i * 18));
+    }
+    cv_begin(240, 18, C_BLACK);
+    for (i = 0; i < NLANE; i++) {        /* the lanes, the muted ones dark */
+        int m = perf_mute >> i & 1u;
+        cv_rect(4 + i * 29, 2, 26, 14, m ? C_CELL : LANE[i].rgb);
+        {
+            static const char *const SHORT[NLANE] = {"KICK", "SNR", "CLAP", "HC", "HO", "TOM", "PERC", "CYM"};
+            cv_text(6 + i * 29, 4, &FONT_XS, SHORT[i], m ? C_LOW : C_BLACK);
+        }
+    }
+    cv_blit(0, 24 + 8 * 18 + 2);
+    {
+        char *q = put_int(put(t, "FILT "), perf_k[0]);
+        q = put_int(put(q, "  CRUSH "), perf_k[1]);
+        q = put_int(put(q, "  THROW "), perf_k[2]);
+        put_int(put(q, "  DEPTH "), perf_k[3]);
+        row(24 + 9 * 18 + 6, t, C_TXT, 0, 0);
+    }
+    row(240 - ROW - 1, "WHITE: EFFECTS  BLACK: MUTE", C_LOW, "K1-4 MACRO", C_LOW);
+}
+
+/* SEQ: PATTERN, the generator's values and the page of steps, small */
+static void draw_gen(void)
+{
+    static const char *const MODE[2] = {"ORBIT", "DRIFT"};
+    char t[48];
+    int l, i;
+    uint32_t base = (uint32_t)ui.page * 16u;
+    draw_top("PATTERN");
+    put_int(t, gen.dens);
+    row(24, "K1 DENS", C_MID, gen.dens ? t : "OFF (YOURS)", C_TXT);
+    put_int(t, gen.rot);
+    row(24 + ROW, "K2 ROT", C_MID, t, C_TXT);
+    row(24 + 2 * ROW, "SELECT LANE", C_MID, gen.lane ? LANE[gen.lane - 1u].name : "ALL", C_TXT);
+    if (gen.every)
+        put(put_int(t, DG_EVERY_N[gen.every]), DG_EVERY_N[gen.every] == 1 ? " TURN" : " TURNS");
+    row(24 + 3 * ROW, "K3 MUTATE EVERY", C_MID, gen.every ? t : "OFF", C_TXT);
+    put_int(t, gen.amt);
+    row(24 + 4 * ROW, "K4 AMOUNT", C_MID, t, C_TXT);
+    put_int(t, gen.feel);
+    row(24 + 5 * ROW, "ALGO FEEL", C_MID, t, C_TXT);
+    row(24 + 6 * ROW, "HOME MODE", C_MID, MODE[gen.mode & 1u], C_TXT);
+    for (l = 0; l < NLANE; l++) {        /* the page, 8 x 16, small */
+        cv_begin(240, 8, C_BLACK);
+        for (i = 0; i < 16; i++) {
+            uint32_t st = base + (uint32_t)i;
+            uint8_t x = vel[l][st];
+            if (st >= len)
+                continue;
+            cv_rect(50 + i * 11, 1, 9, 6, x ? (x >= 90 ? LANE[l].rgb : dim(LANE[l].rgb)) : st % 4u == 0u ? C_CELL4 : C_CELL);
+            if (playing && st == playhead)
+                cv_rect(50 + i * 11, 7, 9, 1, C_TXT);
+        }
+        cv_rect(4, 2, 40, 4, l == ui.sel ? LANE[l].rgb : C_BLACK);
+        cv_blit(0, (uint32_t)(24 + 7 * ROW + 4 + l * 8));
+    }
+    if (plat_ms() < ui.msg_until)
+        row(240 - ROW - 1, ui.msg[0], C_TXT, ui.msg[1], C_MID);
+    else
+        row(240 - ROW - 1, "OCT+ DICE  OCT- BACK", C_LOW, "SEQ BACK", C_LOW);
 }
 
 #define RULE "--------------------------------------"
 static void draw_nets(void)
 {
     int i;
+    char t[48], *q;
     row(4, "WIFI NETWORKS", C_TXT, plat_wifi_state() == WIFI_OFF ? "WIFI OFF" : STATE[plat_wifi_state()], C_MID);
     row(4 + ROW, RULE, C_LOW, 0, 0);
-    for (i = 0; i < 14; i++) {
-        char ssid[33], t[48], r[24];
+    for (i = 0; i < 13; i++) {
+        char ssid[33], r[24];
         int rssi = 0, sec = 0, have = plat_wifi_found(i, ssid, &rssi, &sec);
         t[0] = r[0] = 0;
         if (have) {
@@ -691,6 +1088,12 @@ static void draw_nets(void)
         }
         row(4 + (2 + i) * ROW, t, i == ui.wnet ? C_TXT : C_MID, have ? r : 0, C_LOW);
     }
+    /* the RAM: the heap now, its most during the last load, the effects' buffers */
+    q = put_kb(put(t, "RAM "), shim_heap_used);
+    q = put_kb(put(q, " OF "), shim_heap_size);
+    if (ld.peak)
+        q = put_kb(put(q, "  LOAD PEAK "), ld.peak);
+    row(4 + 15 * ROW, t, C_MID, fx_ok ? "FX OK" : "FX: NO RAM", fx_ok ? C_MID : C_TXT);
     row(4 + 16 * ROW, RULE, C_LOW, 0, 0);
     row(4 + 17 * ROW, plat_ms() < ui.msg_until ? ui.msg[0] : "SELECT PICK SAVE JOIN FX LOOK SEL BACK",
         plat_ms() < ui.msg_until ? C_TXT : C_LOW, plat_ms() < ui.msg_until ? ui.msg[1] : 0, C_MID);
@@ -745,19 +1148,21 @@ void app_ui_init(void)
 void app_frame(void)
 {
     static uint32_t last_draw;
-    static int last_screen = -1;
+    static int last_view = -1;
     static uint8_t last_head = 0xFF;
     uint32_t now = plat_ms();
+    int view;
     input();
+    g_poll();
     if (!ui.rolled_once && plat_wifi_state() == WIFI_CONNECTED && !net_busy())
         roll(0xFFu);                     /* the first kit, as soon as there is a network */
     if (ld.done) {
         ld.done = 0;
         ui.redraw = 1;
     }
-    if (playhead != last_head || net_busy()) {
+    if (playhead != last_head || net_busy() || ui.fx) {
         last_head = playhead;
-        if (ui.screen == S_MAIN && now - last_draw > 40u)
+        if (ui.screen != S_NETS && ui.screen != S_PASS && now - last_draw > 40u)
             ui.redraw = 1;
     }
     if (now - last_draw > 500u || (ui.msg_until && now >= ui.msg_until)) {
@@ -765,17 +1170,22 @@ void app_frame(void)
             ui.msg_until = 0;
         ui.redraw = 1;
     }
-    if (ui.screen != last_screen) {
+    view = ui.fx ? 10 : ui.screen;
+    if (view != last_view) {
         lcd_fill(0, 0, 240, 240, C_BLACK);
-        last_screen = ui.screen;
+        last_view = view;
         ui.redraw = 1;
     }
     lights();
     if (ui.redraw) {
         ui.redraw = 0;
         last_draw = now;
-        if (ui.screen == S_MAIN)
+        if (ui.fx)
+            draw_fx();
+        else if (ui.screen == S_MAIN)
             draw_main();
+        else if (ui.screen == S_GEN)
+            draw_gen();
         else if (ui.screen == S_NETS)
             draw_nets();
         else
@@ -792,6 +1202,8 @@ void app_frame(void)
 #include <stdlib.h>
 #include <string.h>
 #include "conv.c"
+uint32_t shim_heap_used, shim_heap_peak;   /* (the device's heap counters: none here) */
+const uint32_t shim_heap_size = 278528;
 
 typedef struct {
     const uint8_t *p;

@@ -10,6 +10,8 @@ others keeps its own licence, which the GPL allows:
 | COSMOS PROBE's screens and WiFi pages (by the COSMOS contributors, GPL-3.0-or-later there) | `probe/app.c`, `probe/app.h`, the WiFi pages in `dice/app.c` | GPL-3.0-only here |
 | The stand-in for emcc for the browser build, from COSMOS | `tools/wasm/emcc` | GPL-3.0-or-later |
 | BearSSL, with fm1-radio's yields to WiFi's tasks in `src/ec/ec_p256_m31.c` and `src/inner.h` | `third_party/bearssl/` | MIT (`LICENSE.txt`) |
+| PUNCH-IN, after Felucca's `perform.c` (Leo Kuroshita, Hügelton Instruments): its effects, made mono, and its filter tables | `dice/fx.c` | GPL-3.0-only |
+| The PATTERN generator, after Fantasma 2.0's `drum_gen.c` and SEQ TOOLS (itself after JIANT's EUCLID and MUTATE: no code of JIANT's) | `dice/app.c` | GPL-3.0-only |
 | dr_flac 0.13.5 (David Reid), its 64-bit products out of line and a few indexes 32-bit for the FM-1 (marked DICE) | `third_party/dr_flac/` | Public domain (Unlicense) or MIT-0 |
 | Terminus font | `base/assets/fonts/` | SIL OFL 1.1 |
 

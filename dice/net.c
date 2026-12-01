@@ -20,6 +20,7 @@ extern int snprintf(char *buf, unsigned long sz, const char *f, ...);
 extern void *malloc(unsigned long n);
 extern void free(void *p);
 extern void os_time_dly(int ticks);
+extern uint32_t shim_heap_used, shim_heap_peak;
 void br_fm1_yield(void) { os_time_dly(0); }        /* BearSSL's long computations let WiFi's tasks run (inner.h) */
 void dice_entropy(uint8_t *p, unsigned n);          /* app.c */
 #define cosmos_entropy dice_entropy
@@ -328,6 +329,7 @@ static void load_task(void *arg)
     uint8_t *scratch;
     int lane, open = 0;
     (void)arg;
+    shim_heap_peak = shim_heap_used;    /* the load's own most (app.c shows it on the WiFi page) */
     scratch = malloc(512);
     for (lane = 0; lane < NLANE; lane++) {
         snd_t s, old;

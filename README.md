@@ -5,7 +5,7 @@ A drum machine firmware for the M-VAVE FM-1 that fetches its own sounds over WiF
 Eight lanes (kick, snare, clap, closed and open hat, tom, perc, cymbal) and a 16-step sequencer. Each lane draws a
 random sound of its kind from an online catalog; lock the ones you like and roll the rest again.
 
-**Status: a first version, not yet tried on an FM-1.** `dice/` is the drum machine; `probe/` is a test firmware that
+**Status: beta, not yet tried on an FM-1.** `dice/` is the drum machine; `probe/` is a test firmware that
 times the downloads.
 
 ## DICE
@@ -17,19 +17,29 @@ as it arrives: mono, 22.05 kHz, trimmed to the lane's length, IMA ADPCM in RAM (
 
 | Control | |
 | --- | --- |
-| White keys | the 16 steps of the lane picked: on or off |
+| White keys | the 16 steps of the page shown, for the lane picked: on or off |
 | Black keys 1–8 | pick a lane (and play it) |
+| OCT- / OCT+ | the page of 16 steps (up to four: 64 steps) |
 | SELECT | the lane, too |
-| KNOB1 / KNOB2 | the tempo (50–220 BPM) / the steps in the pattern (1–16) |
+| KNOB1 / KNOB2 | the tempo (50–220 BPM) / the steps in the pattern (1–64; longer, the new steps repeat the pattern) |
+| KNOB3 / KNOB4 | the reverb's send / the delay's send |
+| ALGORITHM | the delay's time: 1/16, 1/8, 1/8 dotted, 1/4 |
 | PLAY | start, stop |
 | REC | the dice: every lane not locked gets a new sound |
-| FX | a new sound for the lane picked |
+| ARP | a new sound for the lane picked |
 | SAVE | lock the lane picked (the dice leaves it) |
 | HOME | clear the lane's steps |
+| **FX held** | **PUNCH-IN**, Felucca's: the white keys hold REPEAT 1/8 1/16 1/32, REVERSE, LPF, HPF, TAPE STOP, FREEZE, OCT UP, OCT DN, FLANGER, PHASER, REV THROW, ECHO THROW; black keys 1–8 mute their lane; the knobs are FILTER, CRUSH, THROW, DEPTH |
+| **SEQ** | **PATTERN**, Fantasma 2.0's generator: KNOB1 DENS (a whole kit as euclidean rhythms), KNOB2 ROT, SELECT the lane (or ALL), KNOB3 MUTATE EVERY 1–16 turns, KNOB4 AMOUNT, ALGORITHM FEEL, HOME ORBIT / DRIFT; OCT+ a pattern at random, OCT- back to the one dialled |
 | SEL / GLO | the WiFi networks / WiFi on or off |
 
-The keys light the lane's steps; the step playing blinks. The screen shows the eight lanes, the sound of the lane
-picked, and how long the last roll took. Nothing is saved yet: the pattern and the kit start over at each power-on.
+The keys light the lane's steps on the page; the step playing blinks. The screen shows the eight lanes, the sound of
+the lane picked, the sends, and how long the last roll took; the WiFi page shows the RAM (the heap now and its most
+during the last download) and whether the effects got their buffers. Nothing is saved yet: the pattern and the kit
+start over at each power-on.
+
+The effects: a light reverb (Freeverb's combs, short) and a delay in time with the tempo, dark as a tape's; their
+buffers (about 45 KB with PUNCH-IN's) are taken at the start, before WiFi, and DICE says so if they could not be.
 
 The platform is [fm1-base](https://github.com/charlesvestal/fm1-base) (`base/`, a submodule); the WiFi and the
 HTTPS connection are [COSMOS](https://github.com/Gadlele/COSMOS)'s; the FLAC decoder is
