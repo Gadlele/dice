@@ -2,6 +2,12 @@
 
 DICE's versions, newest first. All of them are betas: none has been tried on an FM-1 yet.
 
+## 0.9.9 — 2026-12-02
+
+- **Louder, still clean**: a compressor on the master holds the drums' peaks down (8:1 over about -29 dBFS, letting
+  go in about 45 ms) and brings the rest up by 8 dB, under a soft ceiling at about -15 dBFS (0.9.8 peaked up to
+  -14.5, clean). In the simulator, on the same three kits: about 7 dB louder on average than 0.9.8, peaks no higher.
+
 ## 0.9.8 — 2026-12-02
 
 - **Clean at full volume**: the output is 12 dB lower. On the FM-1, MASTER past half distorted in headphones

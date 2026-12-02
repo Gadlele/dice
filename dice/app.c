@@ -29,6 +29,7 @@
  * waits in pend until the render takes it at a block's start (and lets the old one go to old, for that task to
  * free): neither side waits on the other. */
 #ifdef PLAT_HOST
+#include <stdlib.h>
 #include <string.h>                      /* (the device has memset and memcpy from felucca-bsp's libc.c) */
 #endif
 #include "dice.h"
@@ -219,9 +220,9 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         }
         fx_block(mixbuf, m);
         for (i = 0; i < m; i++) {
-            int32_t x = fx_limit(fx_clip(mixbuf[i], 262143) * (int32_t)(master_q12 >> 2) / 32);   /* x * MASTER / 128:
-                                                 * 12 dB under 0.9.7, whose MASTER past half distorted in the FM-1's
-                                                 * headphones (full is now what half was); kept within 24 bits */
+            int32_t x = fx_master(fx_clip(mixbuf[i], 262143) * (int32_t)(master_q12 >> 2) / 8);   /* x * MASTER / 32,
+                                                 * then the compressor and its ceiling (fx.c): the FM-1's headphone
+                                                 * stage distorts above about -24 dBFS */
             lr[2 * (j + i)] = x;
             lr[2 * (j + i) + 1] = x;
         }
@@ -327,9 +328,20 @@ void dice_entropy(uint8_t *p, unsigned n)
     uint32_t carry = entropy_carry;
     uint32_t h = carry ^ plat_ms();
     unsigned i, k;
+#if defined(PLAT_HOST) && !defined(PLAT_WEB)
+    static int fixed = -1;               /* (the simulator: DICE_SEED makes every roll the same, run after run) */
+    if (fixed < 0) {
+        const char *e = getenv("DICE_SEED");
+        fixed = e != 0;
+        if (e)
+            entropy_carry ^= (uint32_t)atoi(e) * 0x9E3779B1u, carry = entropy_carry, h = carry ^ plat_ms();
+    }
+#else
+    const int fixed = 0;
+#endif
     for (i = 0; i < n; i++) {
         for (k = 0; k < 8u; k++) {
-            h ^= plat_ticks24() + plat_master() * 0x27D4EB2Fu;
+            h ^= (fixed ? 0u : plat_ticks24()) + plat_master() * 0x27D4EB2Fu;
             h = (h ^ (h >> 15)) * 0x2C1B3C6Du;
             h ^= h >> 12;
         }

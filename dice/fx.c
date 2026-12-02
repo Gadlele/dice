@@ -24,21 +24,47 @@
 
 /* ---- helpers: Q15 gains on samples kept within +-2^17 (no 32-bit overflow, no 64-bit multiply) */
 static inline int32_t fx_clip(int32_t x, int32_t m) { return x < -m ? -m : x > m ? m : x; }
-/* the output's limit: the FM-1 takes 24 bits (full scale 8388607) and does not clip what goes past, it wraps (a
- * loud mix then crackles); up to T (-4 dBFS) a sample passes as it is, above it bends softly towards full scale
- * and never reaches it: y = T + R e / (e + R), e how far past T, in 256ths (32-bit throughout). (T not 4194304:
- * minus that, a constant the build would take for a ROM address.) */
-static inline int32_t fx_limit(int32_t x)
+/* ---- the master's compressor (the last thing before the DAC). The FM-1's headphone stage distorts well under the
+ * DAC's full scale (0.9.7: MASTER past half; 0.9.8, 12 dB lower, peaked at about -15 dBFS clean), and drums are short peaks over little
+ * energy, so a mix kept under that by its peaks sounds weak. The compressor holds the peaks down instead: an
+ * envelope that follows a peak at once and lets go in about 45 ms; above CMP_T it lets an eighth of what is over
+ * through (8:1); then a soft ceiling, CMP_K bending towards CMP_C, catches what is left (an attack's first
+ * samples). The mix goes in 12 dB louder than 0.9.8's: what comes out is louder, its peaks no higher. 32-bit
+ * integers throughout; a division a sample only while over the threshold. (No constant whose negative lies in
+ * -4194304 .. -3145729: the build takes those for ROM addresses.) */
+#define CMP_T 300000                     /* the threshold, about -29 dBFS */
+#define CMP_K 1100000                    /* the ceiling's knee, about -17.6 dBFS */
+#define CMP_C 1450000                    /* the ceiling, about -15.2 dBFS (0.9.8 peaked up to -14.5, clean): never passed */
+static int32_t cmp_env;                  /* the peak envelope, in the output's units */
+static int32_t cmp_g = 4096;             /* the gain now, Q12 (the make-up in it) */
+#define CMP_UP 10240                     /* the make-up, Q12: x 2.5 (+8 dB), after the peaks are held down */
+static inline int32_t fx_ceiling(int32_t x)    /* y = K + R e / (e + R) past K, e in 256ths */
 {
-    const uint32_t T = 0x500000u, RS = 12287u;             /* -4 dBFS; (full scale - T) / 256 */
+    const uint32_t K = CMP_K, RS = (CMP_C - CMP_K) >> 8;
     uint32_t a = x < 0 ? (uint32_t)-x : (uint32_t)x, es;
-    if (a <= T)
+    if (a <= K)
         return x;
-    es = (a - T) >> 8;
+    es = (a - K) >> 8;
     if (es > 262143u)
         es = 262143u;
-    a = T + ((RS * es / (es + RS)) << 8);
+    a = K + ((RS * es / (es + RS)) << 8);
     return x < 0 ? -(int32_t)a : (int32_t)a;
+}
+static inline int32_t fx_master(int32_t x)
+{
+    int32_t a = x < 0 ? -x : x, y;
+    if (a > cmp_env)
+        cmp_env = a;                                            /* a peak: at once */
+    else
+        cmp_env -= (cmp_env - a) >> 11;                         /* let go: about 45 ms */
+    if (cmp_env > CMP_T) {                                      /* 8:1 over the threshold */
+        int32_t want = CMP_T + ((cmp_env - CMP_T) >> 3);
+        cmp_g = (int32_t)((uint32_t)(want >> 8) * (uint32_t)CMP_UP / (uint32_t)(cmp_env >> 8));
+    } else {
+        cmp_g = CMP_UP;
+    }
+    y = ((x >> 8) * cmp_g >> 4) + (((x & 255) * cmp_g) >> 12); /* x * g / 4096, without 64 bits */
+    return fx_ceiling(y);
 }
 static inline int32_t gq15(int32_t x, int32_t g)                 /* x * g / 32768, g 0..32768 */
 {
