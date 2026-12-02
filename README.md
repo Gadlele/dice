@@ -36,8 +36,12 @@ Virtuosity Drums, cybernetic-samples, Frankensnare, the Meadowlark factory libra
 | **SEQ** | **PATTERN**, Fantasma 2.0's generator: KNOB1 DENS (a whole kit as euclidean rhythms; back to OFF, your own pattern as it was), KNOB2 ROT, SELECT the lane they write (or ALL: choosing changes no step), KNOB3 MUTATE EVERY 1–16 turns, KNOB4 AMOUNT, ALGORITHM FEEL, HOME ORBIT / DRIFT; EDIT a pattern at random, ENV back to the one dialled; OCT- / OCT+ the page as on the main page, the whole pattern drawn small |
 | SEL / GLO | the WiFi networks / WiFi on or off |
 
-The keys light the lane's steps on the page; the step playing blinks. The screen shows the eight lanes, the sound of
-the lane picked and the four knobs (what each does, its value); how long a roll took shows for a moment at the bottom; the WiFi page shows the RAM (the heap now and its most
+The keys light the lane's steps on the page; the step playing blinks. The screen shows the eight lanes, each with its
+sound drawn behind its name (a padlock when it is locked), the step playing as a lit column, the sound of the lane
+picked and the four knobs drawn as on the panel (what each does, its value); while a roll downloads, a die turns in
+each lane that waits, and a sound draws itself in as it arrives; the bottom line says what the keys do ("REC: dice");
+how long a roll took shows for a moment at the bottom. PUNCH IN draws the effect held (several side by side);
+PATTERN its knobs as the main screen does. The type is Barlow; the WiFi page shows the RAM (the heap now and its most
 during the last download) and whether the effects got their buffers. Nothing is saved yet: the pattern and the kit
 start over at each power-on.
 

@@ -898,212 +898,9 @@ static void row(int y, const char *t, uint16_t c, const char *right, uint16_t rc
         cv_text(236 - text_w(&FONT_XS, right), 0, &FONT_XS, right, rc);
     cv_blit(0, (uint32_t)y);
 }
-static uint16_t dim(uint16_t c)                              /* a colour at half */
-{
-    return (uint16_t)(((c >> 1) & 0x7BEFu));
-}
+#include "ui.c"
 
-#define LANE_Y 24
-#define LANE_H 20
-#define CELL_X 50
-#define CELL_W 11
-
-static void draw_top(const char *title)
-{
-    char t[48], v[32];
-    int st = plat_wifi_state();
-    cv_begin(240, 20, C_BLACK);
-    cv_text(4, 2, &FONT_S, title, APP_SPLASH_RGB);
-    {
-        char *q = put(put_int(put(put_int(t, bpm), " BPM "), len), " ST");
-        if (pages() > 1)
-            put_int(put(put_int(put(q, " P"), ui.page + 1), "/"), pages());
-    }
-    cv_text(4 + text_w(&FONT_S, title) + 8, 4, &FONT_XS, t, C_TXT);
-    v[0] = 0;
-    if (net_busy())
-        put(put_int(put(put_int(v, ld.kit_got), "/"), ld.kit_n), " LOAD");
-    else if (st == WIFI_CONNECTED)
-        put(v, "WIFI");
-    else
-        put(v, st >= 0 && st <= WIFI_FAILED ? STATE[st] : "?");
-    cv_text(236 - text_w(&FONT_XS, v), 4, &FONT_XS, v, st == WIFI_CONNECTED ? C_MID : C_LOW);
-    cv_blit(0, 0);
-}
-
-static void draw_lanes(void)
-{
-    int l, i;
-    uint32_t now = plat_ms(), base = (uint32_t)ui.page * 16u;
-    for (l = 0; l < NLANE; l++) {
-        int sel = l == ui.sel, ls = ld.state[l];
-        uint16_t bg = sel ? C_SELBG : C_BLACK;
-        cv_begin(240, LANE_H, bg);
-        if (sel)
-            cv_rect(0, 0, 2, LANE_H, LANE[l].rgb);
-        cv_text(5, 4, &FONT_XS, LANE[l].name,
-                ls == LS_LOADING ? ((now / 250u) & 1u ? LANE[l].rgb : C_LOW) : slot[l].cur.d ? (sel ? C_TXT : LANE[l].rgb)
-                : C_LOW);
-        if (ui.lock >> l & 1u)
-            cv_rect(40, 7, 5, 5, C_TXT);
-        for (i = 0; i < 16; i++) {
-            uint32_t st = base + (uint32_t)i;
-            int32_t x = CELL_X + i * CELL_W;
-            uint8_t v = vel[l][st];
-            if (st >= len)
-                continue;
-            if (v)
-                cv_rect(x, v >= 90 ? 4 : 8, CELL_W - 2, v >= 90 ? 12 : 8, v >= 90 ? LANE[l].rgb : dim(LANE[l].rgb));
-            else
-                cv_rect(x, 4, CELL_W - 2, 12, st % 4u == 0u ? C_CELL4 : C_CELL);
-            if (playing && st == playhead)
-                cv_rect(x, 17, CELL_W - 2, 2, C_TXT);
-        }
-        cv_blit(0, (uint32_t)(LANE_Y + l * LANE_H));
-    }
-}
-
-static void draw_main(void)
-{
-    char t[48], v[32], *q;
-    int l = ui.sel;
-    uint32_t now = plat_ms();
-    draw_top("DICE");
-    draw_lanes();
-    /* the bottom: the lane picked; the last load or what went wrong; the effects; the keys */
-    q = put(put(t, LANE[l].name), "  ");
-    if (ld.state[l] == LS_LOADING)
-        put(q, "loading...");
-    else if (ld.num[l] >= 0 && slot[l].cur.d) {
-        q = put(q, ld.name[l]);
-        if (ld.src[l][0])
-            put(put(q, " "), ld.src[l]);
-    } else
-        put(q, "no sound yet");
-    v[0] = 0;
-    if (slot[l].cur.d)
-        put_sec(v, slot[l].cur.n * 1000u / LANE_RATE);
-    if (ld.why[l][0]) {                  /* what went wrong with this lane's last sound, in the name's place */
-        put(put(put(t, LANE[l].name), "  "), ld.why[l]);
-        v[0] = 0;
-    }
-    row(LANE_Y + NLANE * LANE_H + 2, t, ld.why[l][0] ? C_MID : C_TXT, v, C_MID);
-    {   /* the four knobs: what each does, its value (and the effects' RAM, if they had none) */
-        static const char *const KN[4] = {"K1 SWING", "K2 STEPS", "K3 DIST", "K4 DELAY"};
-        int k;
-        cv_begin(240, 26, C_BLACK);
-        for (k = 0; k < 4; k++) {
-            int32_t x = 4 + k * 59;
-            if (k == 0)
-                put(put_int(v, swing), "%");
-            else if (k == 1)
-                put_int(v, len);
-            else if (!fx_ok)
-                put(v, "NO RAM");
-            else if (k == 2)
-                put_int(v, ds_amt);
-            else
-                put(put(put_int(v, dl_send), " "), DL_NAME[dl_div]);
-            cv_text(x, 1, &FONT_XS, KN[k], C_LOW);
-            cv_text(x, 13, &FONT_XS, v, C_TXT);
-        }
-        cv_blit(0, (uint32_t)(LANE_Y + NLANE * LANE_H + 2 + ROW + 1));
-    }
-    if (now < ui.msg_until)
-        row(240 - ROW - 1, ui.msg[0], C_TXT, ui.msg[1], C_MID);
-    else
-        row(240 - ROW - 1, "REC DICE ARP LANE FX PUNCH", C_LOW, "SEQ PATTERN", C_LOW);   /* (PRESET: BPM) */
-}
-
-/* FX held: the map of the white keys, the mutes, the macros */
-static void draw_fx(void)
-{
-    int i;
-    char t[48];
-    draw_top("PUNCH IN");
-    for (i = 0; i < 8; i++) {            /* two columns: keys 1..8 and 9..16 */
-        int c;
-        cv_begin(240, 18, C_BLACK);
-        for (c = 0; c < 2; c++) {
-            uint32_t k = (uint32_t)(i + 8 * c), e = PF_MAP[k];
-            int32_t x = 4 + c * 118;
-            uint16_t col = e >= PF_N ? C_LOW : (pf.act >> e & 1u) ? C_BLACK : (perf_avail() >> e & 1u) ? C_TXT : C_LOW;
-            if (e < PF_N && (pf.act >> e & 1u))
-                cv_rect(x - 2, 1, 114, 16, C_ON);
-            put(put(put_int(t, (int32_t)k + 1), " "), e < PF_N ? PF_NAME[e] : "-");
-            cv_text(x, 3, &FONT_XS, t, col);
-        }
-        cv_blit(0, (uint32_t)(24 + i * 18));
-    }
-    cv_begin(240, 18, C_BLACK);
-    for (i = 0; i < NLANE; i++) {        /* the lanes, the muted ones dark */
-        int m = perf_mute >> i & 1u;
-        cv_rect(4 + i * 29, 2, 26, 14, m ? C_CELL : LANE[i].rgb);
-        {
-            static const char *const SHORT[NLANE] = {"KICK", "SNR", "CLAP", "HC", "HO", "TOM", "PERC", "CYM"};
-            cv_text(6 + i * 29, 4, &FONT_XS, SHORT[i], m ? C_LOW : C_BLACK);
-        }
-    }
-    cv_blit(0, 24 + 8 * 18 + 2);
-    {
-        char *q = put_int(put(t, "FILT "), perf_k[0]);
-        q = put_int(put(q, "  CRUSH "), perf_k[1]);
-        q = put_int(put(q, "  THROW "), perf_k[2]);
-        put_int(put(q, "  DEPTH "), perf_k[3]);
-        row(24 + 9 * 18 + 6, t, C_TXT, 0, 0);
-    }
-    row(240 - ROW - 1, "WHITE: EFFECTS  BLACK: MUTE", C_LOW, "K1-4 MACRO", C_LOW);
-}
-
-/* SEQ: PATTERN, the generator's values and the page of steps, small */
-static void draw_gen(void)
-{
-    static const char *const MODE[2] = {"ORBIT", "DRIFT"};
-    char t[48];
-    int l, i;
-    uint32_t base = (uint32_t)ui.page * 16u;
-    draw_top("PATTERN");
-    put_int(t, gen.dens);
-    row(24, "K1 DENS", C_MID, gen.dens ? t : "OFF (YOURS)", C_TXT);
-    put_int(t, gen.rot);
-    row(24 + ROW, "K2 ROT", C_MID, t, C_TXT);
-    row(24 + 2 * ROW, "SELECT LANE", C_MID, gen.lane ? LANE[gen.lane - 1u].name : "ALL", C_TXT);
-    if (gen.every)
-        put(put_int(t, DG_EVERY_N[gen.every]), DG_EVERY_N[gen.every] == 1 ? " TURN" : " TURNS");
-    row(24 + 3 * ROW, "K3 MUTATE EVERY", C_MID, gen.every ? t : "OFF", C_TXT);
-    put_int(t, gen.amt);
-    row(24 + 4 * ROW, "K4 AMOUNT", C_MID, t, C_TXT);
-    put_int(t, gen.feel);
-    row(24 + 5 * ROW, "ALGO FEEL", C_MID, t, C_TXT);
-    row(24 + 6 * ROW, "HOME MODE", C_MID, MODE[gen.mode & 1u], C_TXT);
-    for (l = 0; l < NLANE; l++) {        /* the whole pattern, small (up to 64 steps), centred; the page on the keys
-                                          * marked under it; the lane picked on a lighter ground, its colour at the edge */
-        int sel = l == ui.sel;
-        cv_begin(240, 8, sel ? RGB(52, 58, 76) : C_BLACK);
-        if (sel) {
-            cv_rect(0, 0, 3, 8, LANE[l].rgb);
-            cv_rect(237, 0, 3, 8, LANE[l].rgb);
-        }
-        for (i = 0; i < len; i++) {
-            int32_t x0 = 20 + i * 200 / len, x1 = 20 + (i + 1) * 200 / len, w = x1 - x0 - (len > 32 ? 0 : 1);
-            uint8_t x = vel[l][i];
-            if (w < 1)
-                w = 1;
-            cv_rect(x0, 1, w, 5, x ? (x >= 90 ? LANE[l].rgb : dim(LANE[l].rgb)) : i % 4 == 0 ? C_CELL4 : C_CELL);
-            if (pages() > 1 && (uint32_t)i >= base && (uint32_t)i < base + 16u)
-                cv_rect(x0, 7, x1 - x0, 1, C_MID);
-            if (playing && (uint32_t)i == playhead)
-                cv_rect(x0, 6, w, 2, C_TXT);
-        }
-        cv_blit(0, (uint32_t)(24 + 7 * ROW + 4 + l * 8));
-    }
-    if (plat_ms() < ui.msg_until)
-        row(240 - ROW - 1, ui.msg[0], C_TXT, ui.msg[1], C_MID);
-    else
-        row(240 - ROW - 1, "EDIT DICE  ENV BACK  OCT PAGE", C_LOW, "SEQ BACK", C_LOW);
-}
-
-#define RULE "--------------------------------------"
+#define RULE "------------------------------------------------------------"
 static void draw_nets(void)
 {
     int i;
@@ -1199,7 +996,7 @@ void app_frame(void)
         ui.msg_until = plat_ms() + 3000u;
         ui.redraw = 1;
     }
-    if (playhead != last_head || net_busy() || ui.fx) {
+    if (playhead != last_head || net_busy() || ui.fx || ui_moving) {
         last_head = playhead;
         if (ui.screen != S_NETS && ui.screen != S_PASS && now - last_draw > 40u)
             ui.redraw = 1;
@@ -1238,7 +1035,6 @@ void app_frame(void)
  * sounds/); in the browser the page fetches them (web/emu/app.js: from GitHub as the FM-1 does, or from a copy beside
  * the page where GitHub cannot be reached) and the worklet hands the bytes in (web/emu/app_worklet.js, dice_web_*) */
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 uint32_t shim_heap_used, shim_heap_peak;   /* (the device's heap counters: none here) */
 const uint32_t shim_heap_size = 278528;

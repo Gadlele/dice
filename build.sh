@@ -11,6 +11,6 @@ APP="${1:-probe}"
 [ $# -gt 0 ] && shift
 export JIELI_TOOLCHAIN="${JIELI_TOOLCHAIN:-$HOME/.jieli/toolchain}"
 export AC79_SDK="${AC79_SDK:-$HOME/fw-AC79_AIoT_SDK}"
-export X0X_FONTSET=terminus
+export X0X_FONTSET=barlow
 [ -f base/tools/build.py ] || git submodule update --init --recursive
 exec "${PYTHON:-python3}" base/tools/build.py "$APP" "$@"
