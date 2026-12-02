@@ -3,15 +3,15 @@
  * (@kurogedelic), Hügelton Instruments, GPL-3.0-only), made mono for DICE */
 /* DICE's effects, on the mix (mono, Q15-ish: a voice peaks at 28000). Part of app.c (the unity build).
  *
- * The buses: a DELAY in time with the tempo (1/16, 1/8, 1/8 dotted, 1/4; KNOB 4 its send, ALGORITHM its time),
+ * DIST (KNOB 3; before 0.5 a reverb): a distortion on the whole mix (ds_tick, below). And a DELAY in time with the
+ * tempo (1/16, 1/8, 1/8 dotted, 1/4; KNOB 4 its send, ALGORITHM its time),
  * dark like a tape's: it runs at 11.025 kHz (a quarter of the rate, its line 8192 samples: 0.74 s; a time longer
- * than that at a slow tempo takes the next shorter one), its feedback through a low-pass. A light REVERB (KNOB 3 its
- * send): Freeverb's four combs and two all-passes at full rate, short (feedback 0.72) and damped.
+ * than that at a slow tempo takes the next shorter one), its feedback through a low-pass.
  *
  * PUNCH-IN (FX held: Felucca's PERFORM, the FX hold layer). The 16 white keys hold an effect while held:
- *   REPEAT 1/8 1/16 1/32, REVERSE, LPF, HPF, TAPE STOP, FREEZE, OCT UP, OCT DN, FLANGER, PHASER, REV THROW, ECHO
+ *   REPEAT 1/8 1/16 1/32, REVERSE, LPF, HPF, TAPE STOP, FREEZE, OCT UP, OCT DN, FLANGER, PHASER, DIST THROW, ECHO
  *   THROW, and the last two nothing; black keys 1..8 mute their lane while held. With FX held the four knobs are
- *   macros: FILTER (left LPF, right HPF), CRUSH, THROW (the mix into both buses), DEPTH (the buffer effects', FLANGER's
+ *   macros: FILTER (left LPF, right HPF), CRUSH, THROW (the mix into the delay), DEPTH (the buffer effects', FLANGER's
  *   and PHASER's level; with OCT UP / DN: the shimmer). Let FX go and the macros go back to rest.
  * As Felucca: REPEAT and REVERSE start on the next 1/16 (at once while stopped), the others at once, every one ends
  * when let go with a 2.9 ms ramp; of the buffer effects (REPEAT, REVERSE, TAPE STOP, FREEZE, OCT) the last pressed
@@ -19,7 +19,7 @@
  * 1/8 or REVERSE needs 81 BPM or more (below, the key does nothing). Idle (no key, no macro, nothing fading), the
  * effects are skipped.
  *
- * The buffers (delay, reverb, punch-in) come from the heap at the start, before WiFi takes it (fx_init); without
+ * The buffers (delay, punch-in) come from the heap at the start, before WiFi takes it (fx_init); without
  * them the effects are off and the screen says so. No 64-bit arithmetic (felucca-bsp docs/CPU.md). */
 
 /* ---- helpers: Q15 gains on samples kept within +-2^17 (no 32-bit overflow, no 64-bit multiply) */
@@ -72,7 +72,7 @@ static struct {
     int32_t acc, y0, y1, lp;                                    /* the 4 inputs summed; the last two outs; the tone */
     int32_t fb;                                                 /* feedback, Q15 */
 } dl;
-static volatile uint8_t dl_div = 1, dl_send, rv_send;           /* the main loop's: time (DL_DIV), sends 0..127 */
+static volatile uint8_t dl_div = 1, dl_send;                    /* the main loop's: time (DL_DIV), send 0..127 */
 
 static uint32_t dl_len(void)                                    /* the time in samples at 11.025 kHz, in the line */
 {
@@ -103,44 +103,33 @@ static inline int32_t dl_tick(int32_t x, uint32_t len)
     return out;
 }
 
-/* ---- the reverb: Freeverb's tunings (44.1 kHz), mono, short */
-static const uint16_t RV_COMB[4] = {1116, 1188, 1277, 1356};
-static const uint16_t RV_AP[2] = {556, 441};
-#define RV_TOTAL (1116u + 1188u + 1277u + 1356u + 556u + 441u)
+/* ---- the distortion (KNOB 3, DIST): the mix driven up to 17 times into a soft saturation, y = s / (1 + |s|), a
+ * one-pole low-pass after it (the fizz off), its level brought back towards the dry one's. 0 is clean; the wet share
+ * grows to full by DIST 16, the drive all the way. Before the delay: the echoes are distorted too. DIST THROW
+ * (PUNCH-IN): full while held. Integer only, no buffer */
+static volatile uint8_t ds_amt;                                 /* the main loop's: 0..127 */
 static struct {
-    int16_t *c[4], *a[2];
-    uint16_t ci[4], ai[2];
-    int32_t cl[4];                                              /* each comb's damping state */
-} rv;
-#define RV_FB 23593                                             /* feedback, Q15: 0.72 (a short room) */
-#define RV_DAMP 13107                                           /* damping, Q15: 0.4 */
-static inline int32_t rv_tick(int32_t x)
+    int32_t g, w, lp;                                           /* drive (Q4) and wet share (Q15) now, the tone */
+} ds = {16, 0, 0};
+static inline int32_t ds_tick(int32_t x)
 {
-    int32_t in = x >> 3, out = 0, k;
-    for (k = 0; k < 4; k++) {
-        int32_t y = rv.c[k][rv.ci[k]];
-        rv.cl[k] = y + gq15(rv.cl[k] - y, RV_DAMP);
-        rv.c[k][rv.ci[k]] = (int16_t)fx_clip(in + gq15(rv.cl[k], RV_FB), 32767);
-        if (++rv.ci[k] >= RV_COMB[k])
-            rv.ci[k] = 0;
-        out += y;
-    }
-    for (k = 0; k < 2; k++) {
-        int32_t b = rv.a[k][rv.ai[k]];
-        rv.a[k][rv.ai[k]] = (int16_t)fx_clip(out + (b >> 1), 32767);
-        out = b - out;
-        if (++rv.ai[k] >= RV_AP[k])
-            rv.ai[k] = 0;
-    }
-    return out;                                                 /* (about the input's level: x / 8 into four combs) */
+    int32_t s, a, y;
+    if (!ds.w)
+        return x;
+    s = (fx_clip(x, 131071) >> 2) * ds.g >> 4;                  /* (x / 4: within 32767; times up to 17) */
+    a = s < 0 ? -s : s;
+    y = s * 2048 / ((32768 + a) >> 4);                          /* s * 32768 / (32768 + |s|), no overflow */
+    ds.lp += (y - ds.lp) >> 1;                                  /* (a gentle low-pass: about 5 kHz) */
+    y = ds.lp * 4 * 40 / (ds.g + 24);                           /* x's scale again, the level brought back */
+    return fx_mix(x, y, ds.w);
 }
 
 /* ---- PUNCH-IN */
 enum { PF_R8, PF_R16, PF_R32, PF_REV, PF_LPF, PF_HPF, PF_TAPE, PF_FRZ, PF_OUP, PF_ODN, PF_FLG, PF_PHS,
-       PF_RTHR, PF_ETHR, PF_N };
+       PF_RTHR, PF_ETHR, PF_N };                                 /* (PF_RTHR: DIST THROW, the reverb's before 0.5) */
 static const char *const PF_NAME[PF_N] = {"REPEAT 1/8", "REPEAT 1/16", "REPEAT 1/32", "REVERSE", "LPF", "HPF",
                                           "TAPE STOP", "FREEZE", "OCT UP", "OCT DN", "FLANGER", "PHASER",
-                                          "REV THROW", "ECHO THROW"};
+                                          "DIST THROW", "ECHO THROW"};
 #define PF_KEYS 16u
 static const uint8_t PF_MAP[PF_KEYS] = {PF_R8, PF_R16, PF_R32, PF_REV, PF_LPF, PF_HPF, PF_TAPE, PF_FRZ, PF_OUP, PF_ODN,
                                         PF_FLG, PF_PHS, PF_RTHR, PF_ETHR, PF_N, PF_N};
@@ -366,7 +355,7 @@ static int perf_begin(uint32_t n)
             pf.hk[k] = (int16_t)(PF_SVF[j][k] + (((PF_SVF[j < 63 ? j + 1 : 63][k] - PF_SVF[j][k]) * g) >> 8));
         }
     }
-    {   /* REV / ECHO THROW: their shares glide to full while held */
+    {   /* DIST / ECHO THROW: their shares glide to full while held */
         int32_t s = THR_SLOPE * (int32_t)n;
         pf.rw = pf.rw1;
         pf.ew = pf.ew1;
@@ -635,64 +624,55 @@ static void perf_block(int32_t *b, uint32_t n)
 
 /* ---- the whole: the mix in b (n samples) through the sends, the buses and PUNCH-IN */
 static uint8_t fx_ok;                                           /* the buffers were had */
-static int32_t fx_ds, fx_rs;                                    /* the sends now, Q15 (they glide) */
+static int32_t fx_ds;                                           /* the delay's send now, Q15 (it glides) */
 static int fx_init(void)
 {
-    uint32_t i, k;
-    int16_t *p;
+    uint32_t i;
     for (i = 0; i <= 256u; i++)
         fx_sine[i] = (int16_t)(32767.0f * fm_sinf(6.2831853f * (float)(i & 255u) / 256.0f));
     dl.buf = malloc(DL_N * 2u);
-    p = malloc(RV_TOTAL * 2u);
     pb = malloc(PB_FRAMES * 2u);
-    if (!dl.buf || !p || !pb) {
+    if (!dl.buf || !pb) {
         free(dl.buf);
-        free(p);
         free(pb);
         dl.buf = 0;
         pb = 0;
         return -1;
     }
     memset(dl.buf, 0, DL_N * 2u);
-    memset(p, 0, RV_TOTAL * 2u);
     memset(pb, 0, PB_FRAMES * 2u);
-    for (k = 0; k < 4u; k++) {
-        rv.c[k] = p;
-        p += RV_COMB[k];
-    }
-    for (k = 0; k < 2u; k++) {
-        rv.a[k] = p;
-        p += RV_AP[k];
-    }
     fx_ok = 1;
     return 0;
 }
-static uint32_t fx_bytes(void) { return DL_N * 2u + RV_TOTAL * 2u + PB_FRAMES * 2u; }
+static uint32_t fx_bytes(void) { return DL_N * 2u + PB_FRAMES * 2u; }
 
 static void fx_block(int32_t *b, uint32_t n)
 {
     uint32_t i, len;
-    int32_t dt = dl_send * 258, rt = rv_send * 258, thr;
+    int32_t dt = dl_send * 258, thr, gt, wt;
     int pb_on;
     if (!fx_ok)
         return;
     pb_on = perf_begin(n);
-    thr = pf.td;
+    gt = 16 + ds_amt * 2;                                       /* the drive asked for, and the wet share */
+    wt = ds_amt >= 16 ? 32768 : ds_amt * 2048;
+    if (pf.rw1) {                                               /* DIST THROW: towards full */
+        gt += (272 - gt) * (pf.rw1 >> 7) >> 8;
+        wt = wt > pf.rw1 ? wt : pf.rw1;
+    }
+    ds.g += clamp(gt - ds.g, -8, 8);                            /* (a block at a time: no zipper) */
+    ds.w += clamp(wt - ds.w, -FX_SLOPE * 32, FX_SLOPE * 32);
     len = dl_len();
     dl.fb = pf.ew1 > 16384 ? 22938 : 14746;                    /* 0.45, ECHO THROW 0.7 */
     for (i = 0; i < n; i++) {
-        int32_t x = b[i], sd, sr, t = (int32_t)i * 1;
+        int32_t x = ds_tick(b[i]), sd, t = (int32_t)i;
         fx_ds += clamp(dt - fx_ds, -FX_SLOPE / 8, FX_SLOPE / 8);
-        fx_rs += clamp(rt - fx_rs, -FX_SLOPE / 8, FX_SLOPE / 8);
         pf.td += clamp(perf_k[2] * 327 - pf.td, -FX_SLOPE, FX_SLOPE);
         thr = pf.td;
         sd = gq15(x, fx_ds) + gq15(x, thr);
-        sr = gq15(x, fx_rs) + gq15(x, thr);
         if (pf.ew | pf.ew1)                                      /* ECHO THROW: the send towards full */
             sd += gq15(x - gq15(x, fx_ds), pf.ew + ((pf.ew1 - pf.ew) * t) / (int32_t)n);
-        if (pf.rw | pf.rw1)
-            sr += gq15(x - gq15(x, fx_rs), pf.rw + ((pf.rw1 - pf.rw) * t) / (int32_t)n);
-        b[i] = x + dl_tick(sd, len) + rv_tick(sr);
+        b[i] = x + dl_tick(sd, len);
     }
     if (pb_on)
         perf_block(b, n);

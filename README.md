@@ -24,14 +24,14 @@ Virtuosity Drums, cybernetic-samples, Frankensnare, the Meadowlark factory libra
 | OCT- / OCT+ | the page of 16 steps (up to four: 64 steps) |
 | SELECT | the lane, too |
 | KNOB1 / KNOB2 | the tempo (50–220 BPM) / the steps in the pattern (1–64; longer, the new steps repeat the pattern) |
-| KNOB3 / KNOB4 | the reverb's send / the delay's send |
+| KNOB3 / KNOB4 | DIST, a distortion on the whole mix (0 clean) / the delay's send |
 | ALGORITHM | the delay's time: 1/16, 1/8, 1/8 dotted, 1/4 |
 | PLAY | start, stop |
 | REC | the dice: every lane not locked gets a new sound |
 | ARP | a new sound for the lane picked |
 | SAVE | lock the lane picked (the dice leaves it) |
 | HOME | clear the lane's steps |
-| **FX held** | **PUNCH-IN**, Felucca's: the white keys hold REPEAT 1/8 1/16 1/32, REVERSE, LPF, HPF, TAPE STOP, FREEZE, OCT UP, OCT DN, FLANGER, PHASER, REV THROW, ECHO THROW; black keys 1–8 mute their lane; the knobs are FILTER, CRUSH, THROW, DEPTH |
+| **FX held** | **PUNCH-IN**, Felucca's: the white keys hold REPEAT 1/8 1/16 1/32, REVERSE, LPF, HPF, TAPE STOP, FREEZE, OCT UP, OCT DN, FLANGER, PHASER, DIST THROW, ECHO THROW; black keys 1–8 mute their lane; the knobs are FILTER, CRUSH, THROW, DEPTH |
 | **SEQ** | **PATTERN**, Fantasma 2.0's generator: KNOB1 DENS (a whole kit as euclidean rhythms), KNOB2 ROT, SELECT the lane (or ALL), KNOB3 MUTATE EVERY 1–16 turns, KNOB4 AMOUNT, ALGORITHM FEEL, HOME ORBIT / DRIFT; EDIT a pattern at random, ENV back to the one dialled; OCT- / OCT+ the page as on the main page, the whole pattern drawn small |
 | SEL / GLO | the WiFi networks / WiFi on or off |
 
@@ -40,8 +40,9 @@ the lane picked, the sends, and how long the last roll took; the WiFi page shows
 during the last download) and whether the effects got their buffers. Nothing is saved yet: the pattern and the kit
 start over at each power-on.
 
-The effects: a light reverb (Freeverb's combs, short) and a delay in time with the tempo, dark as a tape's; their
-buffers (about 45 KB with PUNCH-IN's) are taken at the start, before WiFi, and DICE says so if they could not be.
+The effects: a distortion on the whole mix (a soft saturation, before the delay) and a delay in time with the tempo,
+dark as a tape's (until 0.5 a light reverb stood where the distortion is); their
+buffers (about 32 KB with PUNCH-IN's) are taken at the start, before WiFi, and DICE says so if they could not be.
 
 The platform is [fm1-base](https://github.com/charlesvestal/fm1-base) (`base/`, a submodule); the WiFi and the
 HTTPS connection are [COSMOS](https://github.com/Gadlele/COSMOS)'s; the sounds are made by
