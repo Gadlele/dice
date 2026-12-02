@@ -728,8 +728,10 @@ static void input(void)
             ds_amt = (uint8_t)clamp((int32_t)ds_amt + k3 * 2, 0, 127);
         if (k4)
             dl_send = (uint8_t)clamp((int32_t)dl_send + k4 * 2, 0, 127);
-        if (g)
-            dl_div = (uint8_t)clamp((int32_t)dl_div + g, 0, 3);
+        if (g) {                         /* ALGO: the delay's time, said at the bottom for a moment */
+            dl_div = (uint8_t)clamp((int32_t)dl_div + g, 0, (int32_t)DL_NDIV - 1);
+            app_say("ALGO: DELAY TIME", DL_NAME[dl_div]);
+        }
         if (down >> B_HOME & 1u)
             for (i = 0; i < NSTEP; i++)
                 vel[ui.sel][i] = 0;

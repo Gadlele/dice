@@ -2,6 +2,11 @@
 
 DICE's versions, newest first. All of them are betas: none has been tried on an FM-1 yet.
 
+## 0.9.6 — 2026-12-02
+
+- **More delay times**: ALGORITHM picks 1/32, 1/16 triplet, 1/16, 1/8 triplet, 1/8, 1/4 triplet, dotted 1/8 or 1/4
+  (it was 1/16, 1/8, dotted 1/8, 1/4), and the screen says the time chosen ("ALGO: DELAY TIME 1/8T").
+
 ## 0.9.5 — 2026-12-02
 
 - **The beat on screen**: the small die in the header swells and lights on every beat, white on the bar's first;

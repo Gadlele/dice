@@ -26,7 +26,7 @@ Virtuosity Drums, cybernetic-samples, Frankensnare, the Meadowlark factory libra
 | PRESET | the tempo (50–220 BPM), on every page |
 | KNOB1 / KNOB2 | the swing (50 % straight to 75 %) / the steps in the pattern (1–64; longer, the new steps repeat the pattern) |
 | KNOB3 / KNOB4 | DIST, a distortion on the whole mix (0 clean) / the delay's send |
-| ALGORITHM | the delay's time: 1/16, 1/8, 1/8 dotted, 1/4 |
+| ALGORITHM | the delay's time: 1/32, 1/16 triplet, 1/16, 1/8 triplet, 1/8, 1/4 triplet, 1/8 dotted, 1/4 |
 | PLAY | start, stop |
 | REC | the dice: every lane not locked gets a new sound |
 | ARP | a new sound for the lane picked |

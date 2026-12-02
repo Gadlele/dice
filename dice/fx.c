@@ -64,21 +64,22 @@ static uint32_t beat_samples(void) { return 44100u * 60u / (bpm ? bpm : 120u); }
 
 /* ---- the delay */
 #define DL_N 8192u                                              /* samples at 11.025 kHz: 0.74 s */
-static const uint8_t DL_DIV[4] = {1, 2, 3, 4};                   /* sixteenths: 1/16, 1/8, 1/8 dotted, 1/4 */
-static const char *const DL_NAME[4] = {"1/16", "1/8", "1/8.", "1/4"};
+#define DL_NDIV 8u                                              /* the delay's times, shortest first, in 24ths of a beat */
+static const uint8_t DL_DIV[DL_NDIV] = {3, 4, 6, 8, 12, 16, 18, 24};
+static const char *const DL_NAME[DL_NDIV] = {"1/32", "1/16T", "1/16", "1/8T", "1/8", "1/4T", "1/8.", "1/4"};
 static struct {
     int16_t *buf;
     uint32_t wp, n4;
     int32_t acc, y0, y1, lp;                                    /* the 4 inputs summed; the last two outs; the tone */
     int32_t fb;                                                 /* feedback, Q15 */
 } dl;
-static volatile uint8_t dl_div = 1, dl_send;                    /* the main loop's: time (DL_DIV), send 0..127 */
+static volatile uint8_t dl_div = 4, dl_send;                    /* the main loop's: time (DL_DIV), send 0..127 */
 
 static uint32_t dl_len(void)                                    /* the time in samples at 11.025 kHz, in the line */
 {
     int d = dl_div;
     for (; d >= 0; d--) {
-        uint32_t n = 11025u * 60u / (bpm ? bpm : 120u) * DL_DIV[d] / 4u;
+        uint32_t n = 11025u * 60u / (bpm ? bpm : 120u) * DL_DIV[d] / 24u;
         if (n < DL_N - 1u)
             return n;
     }
