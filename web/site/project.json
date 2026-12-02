@@ -10,26 +10,77 @@
   "stripes": "linear-gradient(90deg, #ffb547 0 12.5%, #f07a9c 12.5% 25%, #ff8a5c 25% 37.5%, #7fd6c2 37.5% 50%, #5fb4e8 50% 62.5%, #b092ff 62.5% 75%, #d4e86a 75% 87.5%, #e8e2d0 87.5% 100%)",
   "dot_radius": "3px",
   "device_title": "Eight lanes, one die",
-  "device_sub": "The white keys are the 16 steps of the page shown, the black keys pick a lane and play it. REC rolls the dice for every lane not locked, ARP rolls the lane picked, SAVE locks it. The screen draws each lane's sound behind its name; a faint die turns behind everything, a quarter a bar, swelling on the beat.",
+  "device_sub": "The white keys are the 16 steps of the page shown, the black keys pick a lane and play it. REC rolls the dice for every lane not locked, ARP rolls the lane picked, SAVE locks it. The screen draws each lane's sound behind its name and the step playing as a lit column.",
   "features_sub": "One drum machine, its sounds from the internet.",
   "features": [
-    {"t": "Sounds from the internet", "p": "The FM-1 joins your WiFi and downloads its kit itself, about 35 KB for eight sounds; a new sound comes in while the pattern plays. No computer in between.", "c": "#ffb547"},
-    {"t": "Roll the dice", "p": "<b>REC</b> draws a new sound for every lane not locked, each of its kind: kick, snare, clap, closed and open hat, tom, perc, cymbal. <b>SAVE</b> locks a lane, <b>ARP</b> rolls just one.", "c": "#f07a9c"},
-    {"t": "About 560 drum hits", "p": "From free (CC0) libraries: sample-pi, the Stargate sample pack, VCSL, Virtuosity Drums, cybernetic-samples, Frankensnare, the Meadowlark factory library. Made ready for the FM-1 in advance.", "c": "#ff8a5c"},
-    {"t": "Up to 64 steps", "p": "Eight lanes, 16 steps a page on the white keys, up to four pages; longer, the new steps repeat the pattern. <b>PRESET</b> the tempo, <b>KNOB1</b> the swing.", "c": "#7fd6c2"},
-    {"t": "Distortion and delay", "p": "A soft distortion on the whole mix and a dark delay in time with the tempo: 1/16, 1/8, dotted 1/8 or 1/4.", "c": "#5fb4e8"},
-    {"t": "Punch-in effects", "p": "Hold <b>FX</b>: the white keys hold Felucca's REPEAT, REVERSE, filters, TAPE STOP, FREEZE, OCT, FLANGER, PHASER and the throws; the black keys mute lanes. The screen draws the effects held.", "c": "#b092ff"},
-    {"t": "Patterns that write themselves", "p": "<b>SEQ</b>: Fantasma 2.0's generator. A whole kit as euclidean rhythms, turned, mutating every few bars by an amount, with a feel; a pattern at random, and back.", "c": "#d4e86a"},
-    {"t": "A screen that draws", "p": "Each lane's sound drawn behind its name, the step playing as a lit column, the knobs as arcs, a die in 3D that rolls in at power-on and stays faint behind everything.", "c": "#e8e2d0"},
-    {"t": "WiFi from the computer", "p": "Connect by USB and set the network on the <a href=\"wifi/\">WiFi page</a>, the password typed on a real keyboard; or on the FM-1 itself. It remembers the networks.", "c": "#ffb547"}
+    {
+      "t": "Sounds from the internet",
+      "p": "The FM-1 joins your WiFi and downloads its kit itself, about 35 KB for eight sounds; a new sound comes in while the pattern plays. No computer in between.",
+      "c": "#ffb547"
+    },
+    {
+      "t": "Roll the dice",
+      "p": "<b>REC</b> draws a new sound for every lane not locked, each of its kind: kick, snare, clap, closed and open hat, tom, perc, cymbal. <b>SAVE</b> locks a lane, <b>ARP</b> rolls just one.",
+      "c": "#f07a9c"
+    },
+    {
+      "t": "About 560 drum hits",
+      "p": "From free (CC0) libraries: sample-pi, the Stargate sample pack, VCSL, Virtuosity Drums, cybernetic-samples, Frankensnare, the Meadowlark factory library. Made ready for the FM-1 in advance.",
+      "c": "#ff8a5c"
+    },
+    {
+      "t": "Up to 64 steps",
+      "p": "Eight lanes, 16 steps a page on the white keys, up to four pages; longer, the new steps repeat the pattern. <b>PRESET</b> the tempo, <b>KNOB1</b> the swing.",
+      "c": "#7fd6c2"
+    },
+    {
+      "t": "Distortion and delay",
+      "p": "A soft distortion on the whole mix and a dark delay in time with the tempo: 1/16, 1/8, dotted 1/8 or 1/4.",
+      "c": "#5fb4e8"
+    },
+    {
+      "t": "Punch-in effects",
+      "p": "Hold <b>FX</b>: the white keys hold Felucca's REPEAT, REVERSE, filters, TAPE STOP, FREEZE, OCT, FLANGER, PHASER and the throws; the black keys mute lanes. The screen draws the effects held.",
+      "c": "#b092ff"
+    },
+    {
+      "t": "Patterns that write themselves",
+      "p": "<b>SEQ</b>: Fantasma 2.0's generator. A whole kit as euclidean rhythms, turned, mutating every few bars by an amount, with a feel; a pattern at random, and back.",
+      "c": "#d4e86a"
+    },
+    {
+      "t": "A screen that draws",
+      "p": "Each lane's sound drawn behind its name, the step playing as a lit column, the knobs as arcs, and a die in 3D that rolls in at power-on and lands on six, its pips lighting like a sequencer's steps.",
+      "c": "#e8e2d0"
+    },
+    {
+      "t": "WiFi from the computer",
+      "p": "Connect by USB and set the network on the <a href=\"wifi/\">WiFi page</a>, the password typed on a real keyboard; or on the FM-1 itself. It remembers the networks.",
+      "c": "#ffb547"
+    }
   ],
   "gallery_sub": "Real screens of DICE, taken from the simulator: the same code the FM-1 runs.",
   "gallery": [
-    {"img": "main.png", "t": "HOME", "p": "eight lanes, their sounds, the four knobs"},
-    {"img": "pattern.png", "t": "SEQ", "p": "the pattern generator, 32 steps"},
-    {"img": "fx.png", "t": "FX", "p": "REVERSE held"},
-    {"img": "fx2.png", "t": "FX", "p": "REVERSE and LPF together"},
-    {"img": "nets.png", "t": "SEL", "p": "the networks around"}
+    {
+      "img": "main.png",
+      "t": "HOME",
+      "p": "eight lanes, their sounds, the four knobs"
+    },
+    {
+      "img": "pattern.png",
+      "t": "SEQ",
+      "p": "the pattern generator, 32 steps"
+    },
+    {
+      "img": "fx.png",
+      "t": "FX",
+      "p": "REVERSE held"
+    },
+    {
+      "img": "fx2.png",
+      "t": "FX",
+      "p": "REVERSE and LPF together"
+    }
   ],
   "credits": "; its WiFi and HTTPS from <a href=\"https://github.com/Gadlele/COSMOS\">COSMOS</a>, its punch-in effects from <a href=\"https://github.com/hugelton/Felucca\">Felucca</a> by Leo Kuroshita (@kurogedelic), Hügelton Instruments, its pattern generator from <a href=\"https://github.com/Gadlele/Fantasma\">Fantasma</a> 2.0; the sounds are CC0, from the libraries in the <a href=\"https://github.com/Gadlele/dice/blob/sounds/CREDITS.md\">credits</a>"
 }

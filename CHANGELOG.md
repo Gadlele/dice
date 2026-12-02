@@ -2,6 +2,10 @@
 
 DICE's versions, newest first. All of them are betas: none has been tried on an FM-1 yet.
 
+## 0.9.4 — 2026-12-02
+
+- The die no longer turns behind the screens: it stays, still and faint, behind the WiFi pages alone.
+
 ## 0.9.3 — 2026-12-02
 
 - **The die, in 3D**: at power-on a die tumbles in, bounces, lands on six and turns to face you; the six's

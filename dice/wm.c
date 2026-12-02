@@ -2,7 +2,7 @@
  * Copyright (C) 2026 the DICE contributors */
 /* The big die, in 3D (included by app.c, before the drawing): at power-on it tumbles in, lands on six, turns to face
  * us, and the six's pips (lying: two rows of three) light in turn as a sequencer's steps before the name shows;
- * then, on every screen, a watermark: the same die, faint, behind everything, turning a quarter a bar, swelling on each beat, tumbling while a roll downloads. It is
+ * then, behind the WiFi screens, a watermark: the same die, still and faint. It is
  * drawn into each strip just before it goes to the screen (cv_blit, below, does it), so it needs no picture of its
  * own: a cube's faces worked out pixel by pixel. */
 
@@ -139,30 +139,10 @@ static void die_draw(const bigdie_t *d, int32_t y0, uint16_t body, uint16_t pip)
         }
 }
 
-/* ---- the watermark: where it is now (wm_update, once a frame), drawn into every strip that goes out */
-static bigdie_t wm = {120, 128, 54, 0x0C000000u, 0x0C000000u, 0};
-static int wm_on = 0;                  /* (the watermark: off, kept for a later idea) */
-static void wm_update(uint32_t now)
-{
-    static uint32_t spin = 0x0C000000u;
-    uint32_t step = playhead, beat = step & 3u;
-    if (net_busy()) {                    /* a roll: it tumbles */
-        spin += 0x03000000u;
-        wm.ay = spin, wm.ax = spin * 2u + 0x0C000000u, wm.az = spin >> 1;
-        wm.hs = 54;
-        return;
-    }
-    wm.az = 0;
-    wm.ax = 0x0C000000u;                 /* (tilted towards us a little: the top shows) */
-    if (!playing) {
-        wm.hs = 54;
-        wm.ay = spin;
-        return;
-    }
-    wm.hs = 50 + (int32_t)(beat == 0 ? (step % 16u == 0u ? 12u : 9u) : beat == 1 ? 5u : beat == 2 ? 2u : 0u);
-    spin = 0x0C000000u + (uint32_t)(step % 16u) * (0x40000000u / 16u);   /* a quarter turn a bar */
-    wm.ay = spin;
-}
+/* ---- the watermark: the die, still and faint, behind the WiFi screens (app_frame sets wm_on), drawn into every
+ * strip that goes out */
+static const bigdie_t wm = {120, 128, 54, 0x0C000000u, 0x0C000000u, 0};
+static int wm_on;
 static void wm_blit(uint32_t x, uint32_t y)
 {
     if (wm_on && x == 0u && cv_w == 240u)

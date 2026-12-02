@@ -41,7 +41,7 @@ sound drawn behind its name (a padlock when it is locked), the step playing as a
 picked and the four knobs drawn as on the panel (what each does, its value); while a roll downloads, a die turns in
 each lane that waits, and a sound draws itself in as it arrives; the bottom line says what the keys do ("REC: dice");
 how long a roll took shows for a moment at the bottom. PUNCH IN draws the effect held (several side by side);
-PATTERN lists its values (the four knobs first) over the whole pattern. At power-on a die in 3D tumbles in, lands on six and its pips light like a sequencer's steps; then it stays faint behind every screen, turning a quarter a bar and swelling on the beat. The type is Barlow; the WiFi page shows the RAM (the heap now and its most
+PATTERN lists its values (the four knobs first) over the whole pattern. At power-on a die in 3D tumbles in, lands on six and its pips light like a sequencer's steps; then it stays, still and faint, behind the WiFi pages. The type is Barlow; the WiFi page shows the RAM (the heap now and its most
 during the last download) and whether the effects got their buffers. Nothing is saved yet: the pattern and the kit
 start over at each power-on.
 

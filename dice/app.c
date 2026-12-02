@@ -1033,7 +1033,7 @@ void app_frame(void)
     if (ui.redraw) {
         ui.redraw = 0;
         last_draw = now;
-        wm_update(now);
+        wm_on = !ui.fx && (ui.screen == S_NETS || ui.screen == S_PASS);   /* (the still die behind the WiFi) */
         if (ui.fx)
             draw_fx();
         else if (ui.screen == S_MAIN)
