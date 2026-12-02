@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: GPL-3.0-only
-     The installer of DICE 0.9.6, with the look and steps of Gadlele's other installers (Fantasma's
+     The installer of DICE 0.9.7, with the look and steps of Gadlele's other installers (Fantasma's
      web/site/install.html) around fm1-base's installer script (base/web/installer.html, MPL-2.0: Charles Vestal; Leo
      Kuroshita, Hügelton Instruments), which tools/make_install.py puts in <script type="module">
 // SPDX-License-Identifier: MPL-2.0
@@ -595,7 +595,7 @@ const log = (t) => {
   if (atEnd) el.scrollTop = el.scrollHeight;
 };
 let image = null, boot = null;
-const meta = {"version": "0.9.6", "product": "FM-1_73000906", "pkg": "../firmware/dice-0.9.6.fwsc", "backup": false, "boot": {"pkg": "../firmware/m-bootloader-1.2.fwsc", "version": "1.2", "sha256": "0e89141f52d1f2d62198d4f69147a2c15c8360806e64d48002990a6fdab6d6dd"}};
+const meta = {"version": "0.9.7", "product": "FM-1_73000907", "pkg": "../firmware/dice-0.9.7.fwsc", "backup": false, "boot": {"pkg": "../firmware/m-bootloader-1.2.fwsc", "version": "1.2", "sha256": "0e89141f52d1f2d62198d4f69147a2c15c8360806e64d48002990a6fdab6d6dd"}};
 /* the firmware's own steps around an install (its site's install_app script, or none): before(midi, ui) runs before
    anything is written, may ask (ui.ask) and returns its state, or false to stop there; after(midi, ui, state) once
    the new firmware has started (it waits for it itself). A failure in after is said, the install stays done */
@@ -859,8 +859,8 @@ $("reportcopy").addEventListener("click", async () => {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Install DICE 0.9.6</title>
-<meta name="description" content="Install DICE 0.9.6 on your M-VAVE FM-1 from the browser, over USB.">
+<title>Install DICE 0.9.7</title>
+<meta name="description" content="Install DICE 0.9.7 on your M-VAVE FM-1 from the browser, over USB.">
 <link rel="icon" href="../img/icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -961,7 +961,7 @@ footer p { margin: 0 0 10px; } footer a { color: var(--mid); }
   <div class="hero">
     <img src="../img/splash.gif" alt="DICE's power-on: a die lands on six">
     <div>
-      <h1>Install DICE <span>0.9.6</span></h1>
+      <h1>Install DICE <span>0.9.7</span></h1>
       <p>A drum machine for the M-VAVE FM-1 that downloads its own sounds over WiFi. Installs from this page over USB, in
         Chrome or Edge. No extra hardware.</p>
     </div>
@@ -988,7 +988,7 @@ footer p { margin: 0 0 10px; } footer a { color: var(--mid); }
 
   <section class="step" aria-labelledby="s2">
     <h2 id="s2"><span class="n">2</span>The DICE build</h2>
-    <p class="build" id="build"><b>DICE 0.9.6</b></p>
+    <p class="build" id="build"><b>DICE 0.9.7</b></p>
   </section>
 
   <section class="step" aria-labelledby="s3">
@@ -1001,7 +1001,7 @@ footer p { margin: 0 0 10px; } footer a { color: var(--mid); }
   <section class="step" aria-labelledby="s4">
     <h2 id="s4"><span class="n">4</span>Install</h2>
     <div class="card main">
-      <h3>Install DICE 0.9.6</h3>
+      <h3>Install DICE 0.9.7</h3>
       <p class="small">The FM-1 checks the package and switches to update mode, then writes it and restarts; the page
         then asks it what it runs, to be sure. When it says it is done, the FM-1 is ready: join a network on the
         <a href="../wifi/">WiFi page</a> or with SEL on the FM-1.</p>
@@ -1067,7 +1067,7 @@ footer p { margin: 0 0 10px; } footer a { color: var(--mid); }
   </section>
 
   <footer>
-    <p>DICE 0.9.6 by Gadlele is free software under the <a href="../firmware/LICENSE">GPL-3.0</a>, with
+    <p>DICE 0.9.7 by Gadlele is free software under the <a href="../firmware/LICENSE">GPL-3.0</a>, with
       <b>no warranty</b>. Source: <a href="https://github.com/Gadlele/dice">github.com/Gadlele/dice</a>.</p>
     <p>Built on <a href="https://github.com/charlesvestal/fm1-base">fm1-base</a> by Charles Vestal and felucca-bsp, from
       Felucca by Leo Kuroshita (@kurogedelic), Hügelton Instruments; this installer is fm1-base's. m-bootloader by
@@ -1705,7 +1705,7 @@ const log = (t) => {
   if (atEnd) el.scrollTop = el.scrollHeight;
 };
 let image = null, boot = null;
-const meta = {"version": "0.9.6", "product": "FM-1_73000906", "pkg": "../firmware/dice-0.9.6.fwsc", "backup": false, "boot": {"pkg": "../firmware/m-bootloader-1.2.fwsc", "version": "1.2", "sha256": "0e89141f52d1f2d62198d4f69147a2c15c8360806e64d48002990a6fdab6d6dd"}};
+const meta = {"version": "0.9.7", "product": "FM-1_73000907", "pkg": "../firmware/dice-0.9.7.fwsc", "backup": false, "boot": {"pkg": "../firmware/m-bootloader-1.2.fwsc", "version": "1.2", "sha256": "0e89141f52d1f2d62198d4f69147a2c15c8360806e64d48002990a6fdab6d6dd"}};
 /* the firmware's own steps around an install (its site's install_app script, or none): before(midi, ui) runs before
    anything is written, may ask (ui.ask) and returns its state, or false to stop there; after(midi, ui, state) once
    the new firmware has started (it waits for it itself). A failure in after is said, the install stays done */

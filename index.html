@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DICE · firmware for the M-VAVE FM-1</title>
 <meta name="description" content="A drum machine for the M-VAVE FM-1 that downloads its own sounds over WiFi: roll the dice for a new kit, lock what you like, roll the rest.">
-<meta property="og:title" content="DICE 0.9.6">
+<meta property="og:title" content="DICE 0.9.7">
 <meta property="og:description" content="A drum machine for the M-VAVE FM-1 that downloads its own sounds over WiFi: roll the dice for a new kit, lock what you like, roll the rest.">
 <meta property="og:image" content="img/device.png">
 <link rel="icon" href="img/icon.png">
@@ -104,7 +104,7 @@ footer p { margin: 0 0 10px; max-width: 70em; } footer a { color: var(--mid); }
   </header>
   <div class="hero">
     <div>
-      <div class="kicker">Firmware for the M-VAVE FM-1 · 0.9.6</div>
+      <div class="kicker">Firmware for the M-VAVE FM-1 · 0.9.7</div>
       <h1>DICE</h1>
       <p class="lead">A drum machine that fetches its sounds itself, over WiFi, from about 560 free drum hits. Roll the dice for a new kit, lock the sounds you like, roll the rest; eight lanes, up to 64 steps, swing, a distortion and a delay in time, punch-in effects and patterns that write and mutate themselves.</p>
       <div class="cta">
@@ -121,14 +121,15 @@ footer p { margin: 0 0 10px; max-width: 70em; } footer a { color: var(--mid); }
 <section>
   <div class="wrap news">
     <div class="body">
-      <h2>What's new in 0.9.6</h2>
+      <h2>What's new in 0.9.7</h2>
       <p class="date">2026-12-02</p>
-<ul><li><b>More delay times</b>: ALGORITHM picks 1/32, 1/16 triplet, 1/16, 1/8 triplet, 1/8, 1/4 triplet, dotted 1/8 or 1/4 (it was 1/16, 1/8, dotted 1/8, 1/4), and the screen says the time chosen ("ALGO: DELAY TIME 1/8T").</li></ul>
+<ul><li><b>The output kept within 24 bits</b>: past -4 dBFS a loud mix now bends softly towards full scale. The FM-1 wraps what goes past full scale instead of clipping it, which crackles.</li><li>The WiFi page (SEL) shows the audio's load (CPU %) and its dropouts since the start (XRUN), to find what makes a loud pattern sound bad on the FM-1.</li></ul>
     </div>
     <aside class="versions">
       <h3>Versions</h3>
       <ul>
-      <li><b>0.9.6</b><span>2026-12-02</span> <em>latest</em></li>
+      <li><b>0.9.7</b><span>2026-12-02</span> <em>latest</em></li>
+      <li><b>0.9.6</b><span>2026-12-02</span></li>
       <li><b>0.9.5</b><span>2026-12-02</span></li>
       <li><b>0.9.4</b><span>2026-12-02</span></li>
       <li><b>0.9.3</b><span>2026-12-02</span></li>
@@ -252,7 +253,7 @@ footer p { margin: 0 0 10px; max-width: 70em; } footer a { color: var(--mid); }
     <h2>Ready?</h2>
     <p class="sub" style="margin-inline:auto">Try it first in the browser, no FM-1 needed, or install it now.</p>
     <div class="cta">
-      <a class="btn primary" href="install/">Install DICE 0.9.6</a>
+      <a class="btn primary" href="install/">Install DICE 0.9.7</a>
       <a class="btn ghost" href="try/">Try it in your browser</a>
       <a class="btn ghost" href="https://github.com/Gadlele/dice">Source on GitHub</a>
     </div>
