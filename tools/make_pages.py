@@ -57,7 +57,7 @@ EXTRA = """<section>
       <div class="feature"><h3>Steps</h3><p><b>White keys</b> the 16 steps of the page shown; <b>black keys 1–8</b>
         pick a lane and play it; <b>OCT− / OCT+</b> the page; <b>HOME</b> clears the lane.</p></div>
       <div class="feature"><h3>Knobs</h3><p><b>PRESET</b> the tempo on every screen; <b>KNOB1</b> swing, <b>KNOB2</b>
-        length (1–64), <b>KNOB3</b> distortion, <b>KNOB4</b> delay; <b>ALGORITHM</b> the delay's time.</p></div>
+        length (1–64), <b>KNOB3</b> reverb, <b>KNOB4</b> delay; <b>ALGORITHM</b> the delay's time.</p></div>
       <div class="feature"><h3>Sounds</h3><p><b>REC</b> rolls the dice for every lane not locked, <b>ARP</b> the lane
         picked, <b>SAVE</b> locks it.</p></div>
       <div class="feature"><h3>FX held</h3><p>Punch-in on the white keys, mutes on the black keys, the knobs FILTER,

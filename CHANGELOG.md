@@ -2,6 +2,11 @@
 
 DICE's versions, newest first. All of them are betas: none has been tried on an FM-1 yet.
 
+## 0.10 — 2026-12-02
+
+- **The reverb is back** on KNOB3, in the distortion's place: a simple one, a short room (Freeverb's four combs and
+  two all-passes, mono), twice as present as before 0.5; it starts at 20. PUNCH-IN's DIST THROW is REV THROW again.
+
 ## 0.9.9 — 2026-12-02
 
 - **Louder, still clean**: a compressor on the master holds the drums' peaks down (8:1 over about -29 dBFS, letting

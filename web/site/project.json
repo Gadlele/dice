@@ -1,7 +1,7 @@
 {
   "name": "DICE",
   "tagline": "A drum machine for the M-VAVE FM-1 that downloads its own sounds over WiFi: roll the dice for a new kit, lock what you like, roll the rest.",
-  "lead": "A drum machine that fetches its sounds itself, over WiFi, from about 560 free drum hits. Roll the dice for a new kit, lock the sounds you like, roll the rest; eight lanes, up to 64 steps, swing, a distortion and a delay in time, punch-in effects and patterns that write and mutate themselves.",
+  "lead": "A drum machine that fetches its sounds itself, over WiFi, from about 560 free drum hits. Roll the dice for a new kit, lock the sounds you like, roll the rest; eight lanes, up to 64 steps, swing, a reverb and a delay in time, punch-in effects and patterns that write and mutate themselves.",
   "repo": "https://github.com/Gadlele/dice",
   "fonts": "https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono:wght@400;600&display=swap",
   "theme": "--bg: #0e1118; --panel: #161a24; --rule: #272d3b; --text: #eef0f5; --mid: #9aa3b5; --accent: #ffb547; --on-accent: #1b1200; --glow: rgba(255, 181, 71, .22); --warn: #f07a9c; --warn-bg: rgba(240, 122, 156, .08); --err: #ff8a8a; --good: #7fd6c2; --body: 'IBM Plex Sans', system-ui, sans-serif; --display: 'Barlow Semi Condensed', 'IBM Plex Sans', sans-serif; --mono: 'IBM Plex Mono', ui-monospace, monospace; --stripes-h: 10px;",
@@ -34,8 +34,8 @@
       "c": "#7fd6c2"
     },
     {
-      "t": "Distortion and delay",
-      "p": "A soft distortion on the whole mix and a dark delay in time with the tempo, from 1/32 to 1/4, triplets and dotted 1/8 too (ALGORITHM).",
+      "t": "Reverb and delay",
+      "p": "A simple reverb, a short room, and a dark delay in time with the tempo, from 1/32 to 1/4, triplets and dotted 1/8 too (ALGORITHM).",
       "c": "#5fb4e8"
     },
     {

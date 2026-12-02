@@ -297,17 +297,17 @@ static void draw_main(void)
     }
     row(LANE_Y + NLANE * LANE_H + 2, t, ld.why[l][0] ? C_MID : C_TXT, v, C_MID);
     {   /* the four knobs, drawn as on the panel: what each does, its value */
-        static const char *const KN[4] = {"SWING", "STEPS", "DIST", "DELAY"};
+        static const char *const KN[4] = {"SWING", "STEPS", "REV", "DELAY"};
         char kv[4][16];
         uint32_t ka[4];
-        uint16_t kc[4] = {C_ON, C_TXT, ds_amt > 60 ? RGB(255, 70, 50) : ds_amt ? RGB(240, 130, 90) : C_LOW,
+        uint16_t kc[4] = {C_ON, C_TXT, rv_send ? RGB(176, 146, 255) : C_LOW,
                           RGB(90, 200, 245)};
         put(put_int(kv[0], swing), "%");
         ka[0] = (swing - 50u) * 256u / 25u;
         put_int(kv[1], len);
         ka[1] = len * 256u / 64u;
-        put_int(kv[2], ds_amt);
-        ka[2] = ds_amt * 256u / 127u;
+        put_int(kv[2], rv_send);
+        ka[2] = rv_send * 256u / 127u;
         put(kv[3], dl_send ? DL_NAME[dl_div] : "OFF");
         ka[3] = dl_send * 256u / 127u;
         if (!fx_ok) {
@@ -402,13 +402,14 @@ static void fx_icon(uint32_t e, uint32_t now, int32_t x0, int32_t w)   /* the pi
         }
         break;
     }
-    case PF_RTHR: {                              /* a sine, clipped */
-        int32_t py = 0;
-        for (i = 0; i < w; i++) {
-            int32_t y = clamp(fx_sin((uint32_t)i * 0x04400000u) * 3 / 1024, -(h / 2 - 12), h / 2 - 12);
-            if (i)
-                cv_line(x0 + i - 1, cy - py, x0 + i, cy - y, RGB(255, 70, 50));
-            py = y;
+    case PF_RTHR: {                              /* the hit, then the room: a dense tail, dying away */
+        uint32_t r = 0x1234567u;
+        cv_rect(x0 + 2, cy - (h / 2 - 4), 5, h - 8, C_TXT);
+        for (i = 10; i < w; i += 2) {
+            int32_t a = (h / 2 - 6) * (w - i) / w * (w - i) / w;
+            r = r * 1103515245u + 12345u;
+            a = a * (int32_t)(8u + (r >> 28)) / 24;
+            cv_rect(x0 + i, cy - a, 1, 2 * a + 1, RGB(176, 146, 255));
         }
         break;
     }
@@ -429,7 +430,7 @@ static void fx_icon(uint32_t e, uint32_t now, int32_t x0, int32_t w)   /* the pi
 static void draw_fx(void)
 {
     static const char *const SHORT[PF_N] = {"R 1/8", "R 1/16", "R 1/32", "REV", "LPF", "HPF", "TAPE", "FRZ",
-                                            "OCT+", "OCT-", "FLNG", "PHAS", "DIST", "ECHO"};
+                                            "OCT+", "OCT-", "FLNG", "PHAS", "RVB", "ECHO"};
     int i;
     uint32_t now = plat_ms(), e = PF_N;
     char t[48];

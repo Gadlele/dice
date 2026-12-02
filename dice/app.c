@@ -10,7 +10,7 @@
  *   SELECT       the lane, too
  *   PRESET       the tempo (50..220 BPM), on every page
  *   KNOB1 KNOB2  the swing (50..75 %), the steps in the pattern (1..64)
- *   KNOB3 KNOB4  the distortion (DIST), the delay's send       ALGORITHM  the delay's time (1/16 1/8 1/8. 1/4)
+ *   KNOB3 KNOB4  the reverb's send, the delay's send          ALGORITHM  the delay's time (1/32 .. 1/4)
  *   PLAY         start, stop
  *   REC          the dice: every lane not locked gets a new sound
  *   ARP          a new sound for the lane picked (locked or not)
@@ -24,7 +24,7 @@
  *
  * The sound: a voice a lane, its IMA ADPCM at 22.05 kHz decoded as it plays and drawn out to 44.1 kHz (each
  * sample, then the halfway point to the next), at its step's level; the closed hat chokes the open one. The mix
- * goes through fx.c (the distortion, the delay, PUNCH-IN), then MASTER. The sequencer counts samples in the render, so
+ * goes through fx.c (the delay, the reverb, PUNCH-IN), then MASTER. The sequencer counts samples in the render, so
  * it keeps time to the sample whatever the screen does. New sounds come from net.c's task: a lane's next sound
  * waits in pend until the render takes it at a block's start (and lets the old one go to old, for that task to
  * free): neither side waits on the other. */
@@ -504,7 +504,7 @@ void app_init(void)
         for (i = 0; i < 16; i++)
             vel[l][i] = (LANE[l].pat >> i & 1u) ? VEL_ON : 0;
     fx_init();                           /* the effects' buffers, before WiFi takes the heap */
-    ds_amt = 0;
+    rv_send = 20;                        /* (a little room to start with) */
     dl_send = 0;
 }
 
@@ -739,7 +739,7 @@ static void input(void)
             len = (uint8_t)nl;           /* (shorter, then longer again: the steps kept are as they were) */
         }
         if (k3)
-            ds_amt = (uint8_t)clamp((int32_t)ds_amt + k3 * 2, 0, 127);
+            rv_send = (uint8_t)clamp((int32_t)rv_send + k3 * 2, 0, 127);
         if (k4)
             dl_send = (uint8_t)clamp((int32_t)dl_send + k4 * 2, 0, 127);
         if (g) {                         /* ALGO: the delay's time, said at the bottom for a moment */
