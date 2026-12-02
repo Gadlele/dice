@@ -4,6 +4,8 @@
 """Put DICE's site together (GitHub Pages, branch gh-pages), as COSMOS's:
 
   index.html, img/              the project page (web/site)
+  wifi/                         the WiFi set up from the computer over USB (web/site/wifi, from COSMOS, with
+                                fm1-base's web/fm1ota.js); the firmware answers it (fm1-base's wifi_frame)
   install/, firmware/, words/   DICE's web installer and its package (tools/make_install.py, from COSMOS)
   probe/install/, probe/firmware/   DICE PROBE's
   try/                          DICE in the browser: the firmware itself on a simulated FM-1 (dice/build/emu, from
@@ -35,6 +37,8 @@ def main(dice_pkg, probe_pkg, version, sounds, out):
     (out / "probe" / ".nojekyll").unlink(missing_ok=True)
     shutil.copy(ROOT / "web" / "site" / "index.html", out / "index.html")
     shutil.copytree(ROOT / "web" / "site" / "img", out / "img")
+    shutil.copytree(ROOT / "web" / "site" / "wifi", out / "wifi")
+    shutil.copy(ROOT / "base" / "web" / "fm1ota.js", out / "wifi" / "fm1ota.js")
     emu = ROOT / "dice" / "build" / "emu"
     if not (emu / "app.wasm").exists():
         raise SystemExit(f"{emu}: build the emulator first (PATH=$PWD/tools/wasm:$PATH ./build.sh dice --web)")

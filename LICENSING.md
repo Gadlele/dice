@@ -9,6 +9,7 @@ others keeps its own licence, which the GPL allows:
 | The HTTPS connection, adapted from fm1-radio's `net/radio_net.c` by way of COSMOS | `probe/net.c`, `dice/net.c` | MPL-2.0 |
 | COSMOS PROBE's screens and WiFi pages (by the COSMOS contributors, GPL-3.0-or-later there) | `probe/app.c`, `probe/app.h`, the WiFi pages in `dice/app.c` | GPL-3.0-only here |
 | The stand-in for emcc for the browser build, from COSMOS | `tools/wasm/emcc` | GPL-3.0-or-later |
+| COSMOS's WiFi page (set the WiFi from the computer over USB; GPL-3.0-or-later there) | `web/site/wifi/index.html` | GPL-3.0-only here |
 | BearSSL, with fm1-radio's yields to WiFi's tasks in `src/ec/ec_p256_m31.c` and `src/inner.h` | `third_party/bearssl/` | MIT (`LICENSE.txt`) |
 | PUNCH-IN, after Felucca's `perform.c` (Leo Kuroshita, Hügelton Instruments): its effects, made mono, and its filter tables | `dice/fx.c` | GPL-3.0-only |
 | The PATTERN generator, after Fantasma 2.0's `drum_gen.c` and SEQ TOOLS (itself after JIANT's EUCLID and MUTATE: no code of JIANT's) | `dice/app.c` | GPL-3.0-only |
