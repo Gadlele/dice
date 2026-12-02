@@ -106,7 +106,8 @@ footer p { margin: 0 0 10px; } footer a { color: var(--mid); }
   <header class="top">
     <a class="brand" href="../"><img src="../img/icon.png" alt="">{{NAME}}</a>
     <nav><a href="../">Home</a><a href="../try/">Try it</a><a href="../wifi/">WiFi</a><a href="{{REPO}}">Source</a>
-      <button type="button" class="lang" id="lang" lang="ja">日本語</button></nav>
+      <button type="button" class="lang" id="lang" lang="ja" hidden>日本語</button></nav>   <!-- (the script needs it:
+                                                                                        hidden, English only) -->
   </header>
 
   <div class="hero">
