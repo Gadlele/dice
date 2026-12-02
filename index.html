@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DICE · firmware for the M-VAVE FM-1</title>
 <meta name="description" content="A drum machine for the M-VAVE FM-1 that downloads its own sounds over WiFi: roll the dice for a new kit, lock what you like, roll the rest.">
-<meta property="og:title" content="DICE 0.9.9">
+<meta property="og:title" content="DICE 0.10">
 <meta property="og:description" content="A drum machine for the M-VAVE FM-1 that downloads its own sounds over WiFi: roll the dice for a new kit, lock what you like, roll the rest.">
 <meta property="og:image" content="img/device.png">
 <link rel="icon" href="img/icon.png">
@@ -104,9 +104,9 @@ footer p { margin: 0 0 10px; max-width: 70em; } footer a { color: var(--mid); }
   </header>
   <div class="hero">
     <div>
-      <div class="kicker">Firmware for the M-VAVE FM-1 · 0.9.9</div>
+      <div class="kicker">Firmware for the M-VAVE FM-1 · 0.10</div>
       <h1>DICE</h1>
-      <p class="lead">A drum machine that fetches its sounds itself, over WiFi, from about 560 free drum hits. Roll the dice for a new kit, lock the sounds you like, roll the rest; eight lanes, up to 64 steps, swing, a distortion and a delay in time, punch-in effects and patterns that write and mutate themselves.</p>
+      <p class="lead">A drum machine that fetches its sounds itself, over WiFi, from about 560 free drum hits. Roll the dice for a new kit, lock the sounds you like, roll the rest; eight lanes, up to 64 steps, swing, a reverb and a delay in time, punch-in effects and patterns that write and mutate themselves.</p>
       <div class="cta">
         <a class="btn primary" href="install/">Install on your FM-1</a>
         <a class="btn ghost" href="try/">Try it in your browser</a>
@@ -121,14 +121,15 @@ footer p { margin: 0 0 10px; max-width: 70em; } footer a { color: var(--mid); }
 <section>
   <div class="wrap news">
     <div class="body">
-      <h2>What's new in 0.9.9</h2>
+      <h2>What's new in 0.10</h2>
       <p class="date">2026-12-02</p>
-<ul><li><b>Louder, still clean</b>: a compressor on the master holds the drums' peaks down (8:1 over about -29 dBFS, letting go in about 45 ms) and brings the rest up by 8 dB, under a soft ceiling at about -15 dBFS (0.9.8 peaked up to -14.5, clean). In the simulator, on the same three kits: about 7 dB louder on average than 0.9.8, peaks no higher.</li></ul>
+<ul><li><b>The reverb is back</b> on KNOB3, in the distortion's place: a simple one, a short room (Freeverb's four combs and two all-passes, mono), twice as present as before 0.5; it starts at 20. PUNCH-IN's DIST THROW is REV THROW again.</li></ul>
     </div>
     <aside class="versions">
       <h3>Versions</h3>
       <ul>
-      <li><b>0.9.9</b><span>2026-12-02</span> <em>latest</em></li>
+      <li><b>0.10</b><span>2026-12-02</span> <em>latest</em></li>
+      <li><b>0.9.9</b><span>2026-12-02</span></li>
       <li><b>0.9.8</b><span>2026-12-02</span></li>
       <li><b>0.9.7</b><span>2026-12-02</span></li>
       <li><b>0.9.6</b><span>2026-12-02</span></li>
@@ -170,7 +171,7 @@ footer p { margin: 0 0 10px; max-width: 70em; } footer a { color: var(--mid); }
       <div class="feature" style="--c:#f07a9c"><h3>Roll the dice</h3><p><b>REC</b> draws a new sound for every lane not locked, each of its kind: kick, snare, clap, closed and open hat, tom, perc, cymbal. <b>SAVE</b> locks a lane, <b>ARP</b> rolls just one.</p></div>
       <div class="feature" style="--c:#ff8a5c"><h3>About 560 drum hits</h3><p>From free (CC0) libraries: sample-pi, the Stargate sample pack, VCSL, Virtuosity Drums, cybernetic-samples, Frankensnare, the Meadowlark factory library. Made ready for the FM-1 in advance.</p></div>
       <div class="feature" style="--c:#7fd6c2"><h3>Up to 64 steps</h3><p>Eight lanes, 16 steps a page on the white keys, up to four pages; longer, the new steps repeat the pattern. <b>PRESET</b> the tempo, <b>KNOB1</b> the swing.</p></div>
-      <div class="feature" style="--c:#5fb4e8"><h3>Distortion and delay</h3><p>A soft distortion on the whole mix and a dark delay in time with the tempo, from 1/32 to 1/4, triplets and dotted 1/8 too (ALGORITHM).</p></div>
+      <div class="feature" style="--c:#5fb4e8"><h3>Reverb and delay</h3><p>A simple reverb, a short room, and a dark delay in time with the tempo, from 1/32 to 1/4, triplets and dotted 1/8 too (ALGORITHM).</p></div>
       <div class="feature" style="--c:#b092ff"><h3>Punch-in effects</h3><p>Hold <b>FX</b>: the white keys hold Felucca's REPEAT, REVERSE, filters, TAPE STOP, FREEZE, OCT, FLANGER, PHASER and the throws; the black keys mute lanes. The screen draws the effects held.</p></div>
       <div class="feature" style="--c:#d4e86a"><h3>Patterns that write themselves</h3><p><b>SEQ</b>: Fantasma 2.0's generator. A whole kit as euclidean rhythms, turned, mutating every few bars by an amount, with a feel; a pattern at random, and back.</p></div>
       <div class="feature" style="--c:#e8e2d0"><h3>A screen that draws</h3><p>Each lane's sound drawn behind its name, the step playing as a lit column, the knobs as arcs, and a die in 3D that rolls in at power-on and lands on six, its pips lighting like a sequencer's steps.</p></div>
@@ -209,7 +210,7 @@ footer p { margin: 0 0 10px; max-width: 70em; } footer a { color: var(--mid); }
       <div class="feature"><h3>Steps</h3><p><b>White keys</b> the 16 steps of the page shown; <b>black keys 1–8</b>
         pick a lane and play it; <b>OCT− / OCT+</b> the page; <b>HOME</b> clears the lane.</p></div>
       <div class="feature"><h3>Knobs</h3><p><b>PRESET</b> the tempo on every screen; <b>KNOB1</b> swing, <b>KNOB2</b>
-        length (1–64), <b>KNOB3</b> distortion, <b>KNOB4</b> delay; <b>ALGORITHM</b> the delay's time.</p></div>
+        length (1–64), <b>KNOB3</b> reverb, <b>KNOB4</b> delay; <b>ALGORITHM</b> the delay's time.</p></div>
       <div class="feature"><h3>Sounds</h3><p><b>REC</b> rolls the dice for every lane not locked, <b>ARP</b> the lane
         picked, <b>SAVE</b> locks it.</p></div>
       <div class="feature"><h3>FX held</h3><p>Punch-in on the white keys, mutes on the black keys, the knobs FILTER,
@@ -255,7 +256,7 @@ footer p { margin: 0 0 10px; max-width: 70em; } footer a { color: var(--mid); }
     <h2>Ready?</h2>
     <p class="sub" style="margin-inline:auto">Try it first in the browser, no FM-1 needed, or install it now.</p>
     <div class="cta">
-      <a class="btn primary" href="install/">Install DICE 0.9.9</a>
+      <a class="btn primary" href="install/">Install DICE 0.10</a>
       <a class="btn ghost" href="try/">Try it in your browser</a>
       <a class="btn ghost" href="https://github.com/Gadlele/dice">Source on GitHub</a>
     </div>
