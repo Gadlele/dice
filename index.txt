@@ -1,0 +1,9 @@
+DICE SOUNDS 1
+kick 93
+snare 97
+clap 27
+hatc 44
+hato 33
+tom 56
+perc 144
+cym 67
