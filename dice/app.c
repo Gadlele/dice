@@ -744,7 +744,12 @@ static void input(void)
             w = gen.dens != 0;
         }
         if (k2) { gen.rot = (uint8_t)clamp((int32_t)gen.rot + k2, 0, NSTEP - 1); w = 1; }
-        if (e) { gen.lane = (uint8_t)clamp((int32_t)gen.lane + e, 0, NLANE); w = 1; }
+        if (e) {                         /* LANE: only which lane DENS and ROT write next; it changes no step. A
+                                          * lane is also the lane picked (the band, the white keys) */
+            gen.lane = (uint8_t)clamp((int32_t)gen.lane + e, 0, NLANE);
+            if (gen.lane)
+                ui.sel = gen.lane - 1;
+        }
         if (k3)
             gen.every = (uint8_t)clamp((int32_t)gen.every + k3, 0, 5);
         if (k4)
