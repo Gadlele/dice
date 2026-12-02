@@ -141,7 +141,7 @@ static void die_draw(const bigdie_t *d, int32_t y0, uint16_t body, uint16_t pip)
 
 /* ---- the watermark: where it is now (wm_update, once a frame), drawn into every strip that goes out */
 static bigdie_t wm = {120, 128, 54, 0x0C000000u, 0x0C000000u, 0};
-static int wm_on = 1;
+static int wm_on = 0;                  /* (the watermark: off, kept for a later idea) */
 static void wm_update(uint32_t now)
 {
     static uint32_t spin = 0x0C000000u;
