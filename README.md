@@ -32,7 +32,7 @@ Virtuosity Drums, cybernetic-samples, Frankensnare, the Meadowlark factory libra
 | SAVE | lock the lane picked (the dice leaves it) |
 | HOME | clear the lane's steps |
 | **FX held** | **PUNCH-IN**, Felucca's: the white keys hold REPEAT 1/8 1/16 1/32, REVERSE, LPF, HPF, TAPE STOP, FREEZE, OCT UP, OCT DN, FLANGER, PHASER, DIST THROW, ECHO THROW; black keys 1–8 mute their lane; the knobs are FILTER, CRUSH, THROW, DEPTH |
-| **SEQ** | **PATTERN**, Fantasma 2.0's generator: KNOB1 DENS (a whole kit as euclidean rhythms), KNOB2 ROT, SELECT the lane (or ALL), KNOB3 MUTATE EVERY 1–16 turns, KNOB4 AMOUNT, ALGORITHM FEEL, HOME ORBIT / DRIFT; EDIT a pattern at random, ENV back to the one dialled; OCT- / OCT+ the page as on the main page, the whole pattern drawn small |
+| **SEQ** | **PATTERN**, Fantasma 2.0's generator: KNOB1 DENS (a whole kit as euclidean rhythms; back to OFF, your own pattern as it was), KNOB2 ROT, SELECT the lane (or ALL), KNOB3 MUTATE EVERY 1–16 turns, KNOB4 AMOUNT, ALGORITHM FEEL, HOME ORBIT / DRIFT; EDIT a pattern at random, ENV back to the one dialled; OCT- / OCT+ the page as on the main page, the whole pattern drawn small |
 | SEL / GLO | the WiFi networks / WiFi on or off |
 
 The keys light the lane's steps on the page; the step playing blinks. The screen shows the eight lanes, the sound of

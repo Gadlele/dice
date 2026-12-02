@@ -355,10 +355,11 @@ static const uint8_t DG_OFF16[NLANE] = {0, 4, 12, 2, 6, 10, 3, 7};   /* the snar
 static const uint8_t DG_EVERY_N[6] = {0, 1, 2, 4, 8, 16};
 static struct {
     uint8_t dens, rot, every, amt, feel, lane, mode;   /* lane 0 ALL, 1..8 one; mode 0 ORBIT, 1 DRIFT */
-    uint8_t has_anchor;
+    uint8_t has_anchor, has_mine;
     uint32_t seen;                       /* the turns counted at the last mutation */
 } gen = {.amt = 40, .feel = 48};
 static uint8_t anchor[NLANE][NSTEP] PLAT_POOL;
+static uint8_t mine[NLANE][NSTEP] PLAT_POOL;   /* the pattern as it was when DENS left OFF: DENS back to OFF gives it back */
 
 static void g_hit(uint32_t i, uint32_t l, int how)            /* 0 off, 1 on, 2 the other way */
 {
@@ -729,7 +730,19 @@ static void input(void)
                 vel[ui.sel][i] = 0;
     } else if (ui.screen == S_GEN) {
         int w = 0;
-        if (k1) { gen.dens = (uint8_t)clamp((int32_t)gen.dens + k1, 0, 8); w = 1; }
+        if (k1) {                        /* DENS: out of OFF it keeps your pattern; back to OFF it gives it back */
+            uint8_t was = gen.dens;
+            gen.dens = (uint8_t)clamp((int32_t)gen.dens + k1, 0, 8);
+            if (!was && gen.dens) {
+                memcpy(mine, (const void *)vel, sizeof mine);
+                gen.has_mine = 1;
+            }
+            if (was && !gen.dens && gen.has_mine) {
+                memcpy((void *)vel, mine, sizeof mine);
+                app_say("YOURS", "YOUR PATTERN BACK");
+            }
+            w = gen.dens != 0;
+        }
         if (k2) { gen.rot = (uint8_t)clamp((int32_t)gen.rot + k2, 0, NSTEP - 1); w = 1; }
         if (e) { gen.lane = (uint8_t)clamp((int32_t)gen.lane + e, 0, NLANE); w = 1; }
         if (k3)
