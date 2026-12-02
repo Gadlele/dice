@@ -24,7 +24,7 @@ through gitee.com.
 ./build.sh dice                      # dice/build/dice.fwsc, identity FM-1_7300
 ./build.sh probe                     # "probe/build/dice probe.fwsc", identity FM-1_7400
 ./build.sh dice --host               # the host simulator: dice/build/host/dice_host SCRIPT OUTDIR; its sounds from
-                                     # a folder of sample-pi's drums/one-shots (DICE_SAMPLES, default samples/)
+                                     # a checkout of the sounds branch (DICE_SOUNDS, default sounds/)
 ./build.sh probe --host              # the host simulator: "probe/build/host/dice probe_host" SCRIPT OUTDIR
 ```
 
@@ -44,10 +44,22 @@ There WiFi joins a made-up network. DICE's downloads go through the page (`dice/
 cannot reach GitHub (a sandboxed one) takes the files from a copy beside it, made by
 
 ```
-tools/emu_copy.py PATH/TO/sample-pi/drums/one-shots dice/build/emu    # dice/build/emu/copy/: the FLACs in JSON
+tools/emu_copy.py PATH/TO/sounds dice/build/emu    # dice/build/emu/copy/: the sounds in JSON, a lane a file
 ```
 
 and the screen says "a copy: no GitHub here". DICE PROBE plays a run out with made-up numbers, which its screen says.
+
+## The sounds
+
+```
+tools/make_sounds.py CACHE OUT       # OUT: the "sounds" branch's content (index.txt, <lane>/NNNN.dice, CREDITS.md ..)
+```
+
+It clones the sample libraries (pinned, only the files it uses), picks each one's drum hits for the lanes, and makes
+them with tools/sound_conv.c (dice/conv.c: the conversion the firmware used to run). Needs git, ffmpeg and cc. Push
+OUT as the `sounds` branch: the FM-1 reads it from raw.githubusercontent.com/Gadlele/dice/sounds/.
+
+The host simulator reads the sounds from a checkout of that branch: `DICE_SOUNDS=PATH dice/build/host/dice_host ...`.
 
 ## Tests
 
@@ -55,7 +67,8 @@ and the screen says "a copy: no GitHub here". DICE PROBE plays a run out with ma
 cc -O1 -o conv_test tests/conv_test.c && ./conv_test -n 17640 PATH/TO/sample-pi/drums/one-shots/*/*.flac
 ```
 
-conv.c on every file, fed in pieces as the network would: a sound, its length, its peak.
+conv.c on every file, fed in pieces: a sound, its length, its peak. And dice/net.c against GitHub from a computer
+(tests/net_test.c, its first lines say how): the index and a kit of eight from the sounds branch.
 
 ## Install
 
@@ -72,7 +85,7 @@ Then install your usual firmware again the usual way.
 ./build.sh probe --release 0.1                        # "probe/build/dice probe-0.1.fwsc", FM-1_74000100
 PATH=$PWD/tools/wasm:$PATH ./build.sh dice --web      # the emulator, for try/
 tools/make_pages.py dice/build/dice-0.1.fwsc "probe/build/dice probe-0.1.fwsc" 0.1 \
-    PATH/TO/sample-pi/drums/one-shots OUT              # the site: push OUT as the gh-pages branch
+    PATH/TO/sounds OUT                                 # the site: push OUT as the gh-pages branch
 ```
 
 GitHub Pages serves the gh-pages branch once the repository is public and Settings › Pages › Build and deployment

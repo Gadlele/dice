@@ -11,9 +11,11 @@ times the downloads.
 ## DICE
 
 At the start it joins the networks it knows (SEL lists the networks; the password is typed on the panel) and rolls a
-first kit. Each lane's sound is a [sample-pi](https://github.com/alex-esc/sample-pi) one-shot (CC0) of its kind,
-downloaded as FLAC from `raw.githubusercontent.com` (only the start of the file it can use) and decoded on the FM-1
-as it arrives: mono, 22.05 kHz, trimmed to the lane's length, IMA ADPCM in RAM (about 40 KB a kit).
+first kit. Each lane's sound is a drum one-shot of its kind, ready-made for the FM-1 (22.05 kHz IMA ADPCM, trimmed,
+levelled): about 560 of them, from free sample libraries (all CC0: sample-pi, the Stargate sample pack, VCSL,
+Virtuosity Drums, cybernetic-samples, Frankensnare, the Meadowlark factory library). They live on this repository's
+`sounds` branch; DICE reads its index (each lane's count) and downloads a sound for each lane from
+`raw.githubusercontent.com`, about 35 KB a kit, straight into RAM. Sounds can be added without a new firmware.
 
 | Control | |
 | --- | --- |
@@ -42,9 +44,8 @@ The effects: a light reverb (Freeverb's combs, short) and a delay in time with t
 buffers (about 45 KB with PUNCH-IN's) are taken at the start, before WiFi, and DICE says so if they could not be.
 
 The platform is [fm1-base](https://github.com/charlesvestal/fm1-base) (`base/`, a submodule); the WiFi and the
-HTTPS connection are [COSMOS](https://github.com/Gadlele/COSMOS)'s; the FLAC decoder is
-[dr_flac](https://github.com/mackron/dr_libs), with its 64-bit products moved out of line for the FM-1's CPU
-(felucca-bsp `docs/CPU.md`).
+HTTPS connection are [COSMOS](https://github.com/Gadlele/COSMOS)'s; the sounds are made by
+`tools/make_sounds.py` (with [dr_flac](https://github.com/mackron/dr_libs) and ffmpeg, on a computer).
 
 ## DICE PROBE
 

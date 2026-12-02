@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 the DICE contributors */
 /* dice/net.c on the computer, against GitHub: the same code, with Linux's sockets for lwIP's (tests/net_host/), the
- * connection through the HTTP proxy in $HTTPS_PROXY when there is one. It loads a kit of eight lanes on one
- * connection, then two lanes, then one, and checks that each came (a sound of the lane's length at most).
+ * connection through the HTTP proxy in $HTTPS_PROXY when there is one. From the "sounds" branch: the index and a
+ * kit of eight on one connection, two lanes, and the kick again (not the sound it has); each sound checked (its
+ * lane's, a number the index has, the lane's length at most).
  *   cc -O1 -w -Itests/net_host -Idice -Ibase/include -Ithird_party/bearssl/inc -Ithird_party/bearssl/src -DBR_64=0 ...
  *      tests/net_test.c third_party/bearssl/src/.../*.c -lpthread -o net_test && ./net_test */
 #define _GNU_SOURCE
@@ -73,19 +74,25 @@ void os_time_dly(int ticks) { (void)ticks; }
 int plat_net_task(void (*fn)(void *), void *arg, const char *name) { (void)name; fn(arg); return 0; }   /* at once */
 
 #include "dice.h"
-#define PLAT_HOST 1                                 /* conv.c: the C library's malloc */
 #include "../dice/net.c"
+uint32_t shim_heap_used, shim_heap_peak;          /* (the device's heap counters)  */
 
 /* app.c's side, recorded */
-static int got[NLANE], failed[NLANE];
+static int got[NLANE], failed[NLANE], nums[NLANE], indexed;
+static uint16_t counts_seen[NLANE];
 static uint32_t got_n[NLANE], got_ms[NLANE], got_bytes[NLANE], done_ms;
+static char got_name[NLANE][24], got_src[NLANE][12];
+void dice_index(const uint16_t c[NLANE]) { indexed = 1; memcpy(counts_seen, c, sizeof counts_seen); }
 void dice_loading(int l) { (void)l; }
-void dice_got(int l, snd_t s, uint32_t ms, uint32_t bytes)
+void dice_got(int l, snd_t s, int num, const char *name, const char *src, uint32_t ms, uint32_t bytes)
 {
     got[l]++;
+    nums[l] = num;
     got_n[l] = s.n;
     got_ms[l] = ms;
     got_bytes[l] = bytes;
+    snprintf(got_name[l], sizeof got_name[l], "%s", name);
+    snprintf(got_src[l], sizeof got_src[l], "%s", src);
     free(s.d);
 }
 void dice_failed(int l, const char *w) { failed[l]++; printf("  lane %d failed: %s\n", l, w); }
@@ -93,41 +100,38 @@ void dice_done(uint32_t ms) { done_ms = ms; }
 int dice_take_old(snd_t *s) { (void)s; return 0; }
 void dice_entropy(uint8_t *p, unsigned n) { while (n--) *p++ = (uint8_t)rand(); }
 
-#define SP "/alex-esc/sample-pi/f14596be37abf227bf77d198c9b0b60d9eb4dca9/drums/one-shots/"
-static const char *const KIT[NLANE] = {SP "kick/bd_808.flac", SP "snare/sn_dub.flac", SP "percussion/perc_snap.flac",
-    SP "cymbal/drum_cymbal_closed.flac", SP "cymbal/drum_cymbal_open.flac", SP "tom/drum_tom_mid_soft.flac",
-    SP "electric/elec_blip.flac", SP "percussion/perc_bell.flac"};
-static const uint16_t MS[NLANE] = {500, 400, 300, 120, 500, 450, 300, 800};
+static const uint16_t MS[NLANE] = {500, 400, 300, 120, 500, 450, 300, 600};
 
-static int run(const char *what, uint32_t mask, int expect_fail_lane)
+static int run(const char *what, uint32_t mask, int prev0)
 {
     load_t w[NLANE];
     int l, bad = 0;
     memset(got, 0, sizeof got);
     memset(failed, 0, sizeof failed);
+    indexed = 0;
     for (l = 0; l < NLANE; l++) {
-        w[l].path = KIT[l];
+        w[l].pick = (uint32_t)rand() * 2654435761u;
+        w[l].prev = (int16_t)(l == 0 ? prev0 : -1);
         w[l].maxn = MS[l] * LANE_RATE / 1000u;
-        w[l].level = 256;
     }
-    if (expect_fail_lane >= 0)
-        w[expect_fail_lane].path = SP "kick/no_such_file.flac";
     if (net_load(mask, w)) {
         printf("FAIL %s: net_load refused\n", what);
         return 1;
     }
+    if (!indexed) {
+        printf("FAIL %s: no index\n", what);
+        bad = 1;
+    }
     for (l = 0; l < NLANE; l++) {
         if (!(mask >> l & 1u))
             continue;
-        if (l == expect_fail_lane) {
-            if (!failed[l] || got[l]) { printf("FAIL %s: lane %d should have failed\n", what, l); bad = 1; }
-            continue;
-        }
-        if (got[l] != 1 || failed[l] || got_n[l] == 0 || got_n[l] > w[l].maxn) {
-            printf("FAIL %s: lane %d got %d failed %d n %u\n", what, l, got[l], failed[l], got_n[l]);
+        if (got[l] != 1 || failed[l] || !got_n[l] || got_n[l] > w[l].maxn || nums[l] < 0 || nums[l] >= counts_seen[l] ||
+            (l == 0 && prev0 >= 0 && nums[l] == prev0)) {
+            printf("FAIL %s: lane %d got %d failed %d n %u num %d\n", what, l, got[l], failed[l], got_n[l], nums[l]);
             bad = 1;
         } else {
-            printf("  lane %d  %5u samples  %6u bytes read  %4u ms\n", l, got_n[l], got_bytes[l], got_ms[l]);
+            printf("  lane %d  #%-4d of %-4u %-24s %-11s %5u samples %5u bytes %4u ms\n", l, nums[l], counts_seen[l],
+                   got_name[l], got_src[l], got_n[l], got_bytes[l], got_ms[l]);
         }
     }
     printf("%s %s in %u ms\n", bad ? "FAIL" : "  ok", what, done_ms);
@@ -137,10 +141,10 @@ static int run(const char *what, uint32_t mask, int expect_fail_lane)
 int main(void)
 {
     int bad = 0;
-    bad |= run("a kit of eight on one connection", 0xFFu, -1);
+    srand(1);
+    bad |= run("the index and a kit of eight on one connection", 0xFFu, -1);
     bad |= run("two lanes", 0x0Au, -1);
-    bad |= run("one lane", 0x80u, -1);
-    bad |= run("a missing file among three (the connection goes on)", 0x07u, 1);
+    bad |= run("the kick again, not the one it has", 0x01u, nums[0]);
     printf(bad ? "FAILED\n" : "all ok\n");
     return bad;
 }

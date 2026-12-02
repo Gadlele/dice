@@ -8,8 +8,8 @@ usb_audio_in = false           # the RAM goes to WiFi
 usb_audio_out = false
 words = "words.tsv"
 font_full = ["M"]              # FONT_M with lower case: the password's big character shows as typed
-vendored = ["third_party/"]    # BearSSL and dr_flac
-# the network code (net.c, with conv.c and dr_flac in it) and BearSSL, built as the SDK builds code that talks lwIP
+vendored = ["third_party/"]    # BearSSL
+# the network code (net.c: the ready-made sounds, sounds.h) and BearSSL, built as the SDK builds code that talks lwIP
 net = ["net.c", "third_party/bearssl/src/**/*.c"]
 net_include = ["third_party/bearssl/inc", "third_party/bearssl/src", "."]
 # BearSSL on a bare 32-bit chip: no OS randomness or clock (the app seeds it), no x86 / POWER8 code, no unaligned access

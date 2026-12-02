@@ -38,43 +38,13 @@ extern void free(void *p);
 extern uint32_t shim_heap_used, shim_heap_peak;   /* (the platform's heap: WiFi's, the sounds', the effects') */
 extern const uint32_t shim_heap_size;
 
-/* ---- the catalog: sample-pi's one-shots by kind, as FLAC on GitHub */
-#define SP_DIR "/alex-esc/sample-pi/f14596be37abf227bf77d198c9b0b60d9eb4dca9/drums/one-shots/"
-static const char *const P_KICK[] = {"kick/bd_808", "kick/bd_ada", "kick/bd_boom", "kick/bd_fat", "kick/bd_gas",
-    "kick/bd_haus", "kick/bd_klub", "kick/bd_mehackit", "kick/bd_pure", "kick/bd_sone", "kick/bd_tek", "kick/bd_zome",
-    "kick/bd_zum", "kick/drum_bass_hard", "kick/drum_bass_soft", "kick/drum_heavy_kick", "kick/elec_hollow_kick",
-    "kick/elec_soft_kick"};
-static const char *const P_SNARE[] = {"snare/drum_snare_hard", "snare/drum_snare_soft", "snare/elec_filt_snare",
-    "snare/elec_hi_snare", "snare/elec_lo_snare", "snare/elec_mid_snare", "snare/elec_snare", "snare/sn_dolf",
-    "snare/sn_dub", "snare/sn_generic", "snare/sn_zome"};
-static const char *const P_CLAP[] = {"percussion/perc_snap", "percussion/perc_snap2", "electric/elec_pop",
-    "electric/elec_flip", "electric/elec_twip", "tabla/tabla_ke1", "tabla/tabla_ke2", "tabla/tabla_ke3",
-    "tabla/tabla_te_ne"};
-static const char *const P_HATC[] = {"cymbal/drum_cymbal_closed", "cymbal/drum_cymbal_pedal", "cymbal/drum_cymbal_soft",
-    "cymbal/drum_cymbal_hard", "cymbal/drum_cymbal_open", "cymbal/elec_cymbal", "electric/elec_tick",
-    "percussion/perc_swash"};
-static const char *const P_HATO[] = {"cymbal/drum_cymbal_open", "cymbal/drum_cymbal_soft", "cymbal/drum_cymbal_hard",
-    "cymbal/elec_cymbal", "cymbal/drum_cymbal_pedal", "percussion/perc_swash", "other/drum_splash_soft"};
-static const char *const P_TOM[] = {"tom/drum_tom_hi_hard", "tom/drum_tom_hi_soft", "tom/drum_tom_mid_hard",
-    "tom/drum_tom_mid_soft", "tom/drum_tom_lo_hard", "tom/drum_tom_lo_soft", "electric/elec_fuzz_tom",
-    "electric/elec_bong", "electric/elec_blup", "tabla/tabla_ghe1", "tabla/tabla_ghe4", "tabla/tabla_ghe8",
-    "tabla/tabla_na"};
-static const char *const P_PERC[] = {"electric/elec_beep", "electric/elec_blip", "electric/elec_blip2",
-    "electric/elec_plip", "electric/elec_ping", "electric/elec_wood", "electric/elec_triangle", "electric/elec_twang",
-    "electric/elec_bell", "tabla/tabla_te1", "tabla/tabla_te2", "tabla/tabla_te_m", "tabla/tabla_re",
-    "tabla/tabla_dhec", "tabla/tabla_na_s", "glitchy/glitch_perc2", "glitchy/glitch_perc4", "mehackit/mehackit_robot7",
-    "other/drum_cowbell"};
-static const char *const P_CYM[] = {"cymbal/drum_cymbal_hard", "other/drum_splash_hard", "other/drum_splash_soft",
-    "other/drum_cowbell", "percussion/perc_bell", "percussion/perc_bell2", "electric/elec_bell", "electric/elec_chime",
-    "percussion/perc_till", "electric/elec_triangle", "percussion/perc_impact1"};
-#define NP(a) (sizeof a / sizeof a[0])
-
+/* ---- the lanes. Their sounds are ready-made (sounds.h), each lane's from its folder of the "sounds" branch: as many
+ * as its index says (tools/make_sounds.py makes them from free sample libraries; the longest a lane's may be is
+ * LANE ms here and there) */
+#include "sounds.h"
 typedef struct {
     const char *name;                    /* on the screen, 5 characters */
-    const char *const *pool;
-    uint8_t npool;
     uint16_t ms;                         /* the longest a sound may be (the RAM: about 35 KB a kit in all) */
-    int16_t level;                       /* its peak, /256 */
     uint16_t pat;                        /* the steps at the start, bit 0 the first */
     uint16_t rgb;
 } lane_def_t;
@@ -83,14 +53,14 @@ typedef struct {
     ((s)[9] == 'x') << 9 | ((s)[10] == 'x') << 10 | ((s)[11] == 'x') << 11 | ((s)[12] == 'x') << 12 | \
     ((s)[13] == 'x') << 13 | ((s)[14] == 'x') << 14 | ((s)[15] == 'x') << 15))
 static const lane_def_t LANE[NLANE] = {
-    {"KICK", P_KICK, NP(P_KICK), 500, 256, PAT("x...x...x...x..x"), RGB(255, 181, 71)},
-    {"SNARE", P_SNARE, NP(P_SNARE), 400, 230, PAT("....x.......x..."), RGB(240, 122, 156)},
-    {"CLAP", P_CLAP, NP(P_CLAP), 300, 205, PAT("............x..."), RGB(255, 138, 92)},
-    {"HAT C", P_HATC, NP(P_HATC), 120, 154, PAT("x.x.x.x.x.x.x..."), RGB(127, 214, 194)},
-    {"HAT O", P_HATO, NP(P_HATO), 500, 140, PAT("..............x."), RGB(95, 180, 232)},
-    {"TOM", P_TOM, NP(P_TOM), 450, 218, PAT(".............x.x"), RGB(176, 146, 255)},
-    {"PERC", P_PERC, NP(P_PERC), 300, 180, PAT("...x.....x....x."), RGB(212, 232, 106)},
-    {"CYM", P_CYM, NP(P_CYM), 600, 140, PAT("x..............."), RGB(232, 226, 208)},
+    {"KICK", 500, PAT("x...x...x...x..x"), RGB(255, 181, 71)},
+    {"SNARE", 400, PAT("....x.......x..."), RGB(240, 122, 156)},
+    {"CLAP", 300, PAT("............x..."), RGB(255, 138, 92)},
+    {"HAT C", 120, PAT("x.x.x.x.x.x.x..."), RGB(127, 214, 194)},
+    {"HAT O", 500, PAT("..............x."), RGB(95, 180, 232)},
+    {"TOM", 450, PAT(".............x.x"), RGB(176, 146, 255)},
+    {"PERC", 300, PAT("...x.....x....x."), RGB(212, 232, 106)},
+    {"CYM", 600, PAT("x..............."), RGB(232, 226, 208)},
 };
 enum { L_KICK = 0, L_SNARE = 1, L_HATC = 3, L_HATO = 4, L_PERC = 6 };
 
@@ -270,15 +240,25 @@ static struct {
     volatile uint8_t kit_n, kit_got;     /* its lanes, and how many came */
     volatile uint8_t done;               /* a load ended (the main loop says so) */
     uint32_t peak;                       /* the heap's most during the last load, bytes */
-} ld;
+    uint16_t counts[NLANE];              /* the index: each lane's sounds (0: not had yet) */
+    volatile int16_t num[NLANE];         /* each lane's sound: its number, -1 none */
+    char name[NLANE][24], src[NLANE][12];   /* .. its name, its source */
+} ld = {.num = {-1, -1, -1, -1, -1, -1, -1, -1}};
 
 void dice_loading(int lane)
 {
     ld.why[lane][0] = 0;
     ld.state[lane] = LS_LOADING;
 }
-void dice_got(int lane, snd_t s, uint32_t ms, uint32_t bytes)
+void dice_index(const uint16_t counts[NLANE])
 {
+    int l;
+    for (l = 0; l < NLANE; l++)
+        ld.counts[l] = counts[l];
+}
+void dice_got(int lane, snd_t s, int num, const char *name, const char *src, uint32_t ms, uint32_t bytes)
+{
+    unsigned i;
     slot_t *sl = &slot[lane];
 #ifdef PLAT_HOST
     if (sl->pend_ok)                     /* (one thread: the render runs after this) */
@@ -293,6 +273,13 @@ void dice_got(int lane, snd_t s, uint32_t ms, uint32_t bytes)
         return;
     }
 #endif
+    for (i = 0; i + 1u < sizeof ld.name[0] && name[i]; i++)
+        ld.name[lane][i] = name[i];
+    ld.name[lane][i] = 0;
+    for (i = 0; i + 1u < sizeof ld.src[0] && src[i]; i++)
+        ld.src[lane][i] = src[i];
+    ld.src[lane][i] = 0;
+    ld.num[lane] = (int16_t)num;
     sl->pend = s;
     sl->pend_ok = 1;
     ld.ms[lane] = ms;
@@ -528,8 +515,6 @@ static struct {
     int page;                            /* the page of 16 steps on the white keys */
     uint8_t lock;                        /* lanes the dice leaves */
     uint8_t fx;                          /* FX is held: PUNCH-IN */
-    int8_t pick[NLANE];                  /* each lane's sound in its pool, -1 none */
-    char path[NLANE][120];
     int wnet;                            /* the network picked in the scan's list */
     char ssid[33], pass[64];
     int plen, ch;
@@ -537,7 +522,7 @@ static struct {
     uint32_t msg_until;
     uint8_t redraw, rolled_once;
     uint32_t lights;
-} ui = {.sel = 0, .pick = {-1, -1, -1, -1, -1, -1, -1, -1}};
+} ui = {.sel = 0};
 
 static void copy(char *d, const char *s, unsigned max)
 {
@@ -602,19 +587,10 @@ static void roll(uint32_t mask)
         app_say("WAIT", "STILL LOADING");
         return;
     }
-    for (l = 0; l < NLANE; l++) {
-        const lane_def_t *d = &LANE[l];
-        int k = (int)(rnd() % d->npool);
-        what[l].path = 0;
-        if (!(mask >> l & 1u))
-            continue;
-        if (k == ui.pick[l] && d->npool > 1)
-            k = (k + 1 + (int)(rnd() % (d->npool - 1u))) % d->npool;
-        ui.pick[l] = (int8_t)k;
-        put(put(put(ui.path[l], SP_DIR), d->pool[k]), ".flac");
-        what[l].path = ui.path[l];
-        what[l].maxn = (uint32_t)d->ms * LANE_RATE / 1000u;
-        what[l].level = d->level;
+    for (l = 0; l < NLANE; l++) {        /* (which sound: net.c's, once it has the index) */
+        what[l].pick = rnd();
+        what[l].prev = ld.num[l];
+        what[l].maxn = (uint32_t)LANE[l].ms * LANE_RATE / 1000u;
     }
     ld.kit_n = 0;
     for (l = 0; l < NLANE; l++)
@@ -875,8 +851,16 @@ static void lights(void)
 /* ---- drawing */
 static void row(int y, const char *t, uint16_t c, const char *right, uint16_t rc)
 {
+    char cut[64];
+    int32_t room = 232 - (right && right[0] ? text_w(&FONT_XS, right) + 8 : 0);
+    unsigned k;
+    copy(cut, t, sizeof cut);            /* (what does not fit before the right side is cut off) */
+    for (k = 0; cut[k]; k++)
+        ;
+    for (; k > 0 && text_w(&FONT_XS, cut) > room; k--)
+        cut[k - 1u] = 0;
     cv_begin(240, ROW, C_BLACK);
-    cv_text(4, 0, &FONT_XS, t, c);
+    cv_text(4, 0, &FONT_XS, cut, c);
     if (right)
         cv_text(236 - text_w(&FONT_XS, right), 0, &FONT_XS, right, rc);
     cv_blit(0, (uint32_t)y);
@@ -957,12 +941,10 @@ static void draw_main(void)
     q = put(put(t, LANE[l].name), "  ");
     if (ld.state[l] == LS_LOADING)
         put(q, "loading...");
-    else if (ui.pick[l] >= 0) {
-        const char *p = LANE[l].pool[ui.pick[l]], *f = p;
-        while (*p)
-            if (*p++ == '/')
-                f = p;
-        copy(q, f, (unsigned)(sizeof t - (unsigned)(q - t)));
+    else if (ld.num[l] >= 0 && slot[l].cur.d) {
+        q = put(q, ld.name[l]);
+        if (ld.src[l][0])
+            put(put(q, " "), ld.src[l]);
     } else
         put(q, "no sound yet");
     v[0] = 0;
@@ -1194,29 +1176,39 @@ void app_frame(void)
 }
 
 #ifdef PLAT_HOST
-/* ---- the host simulator and the browser: no lwIP (net.c is the device's); the same conv.c makes the sounds. On the
- * computer the files come from a folder of sample-pi's one-shots (DICE_SAMPLES, default samples/); in the browser
- * the page fetches them (web/emu/app.js: from GitHub, as the FM-1 does, or from a copy beside the page where GitHub
- * cannot be reached) and the worklet hands the bytes in (web/emu/app_worklet.js, the dice_web_* below) */
+/* ---- the host simulator and the browser: no lwIP (net.c is the device's). Both read the index and the ready-made
+ * sounds as net.c does, with its checks: on the computer from a checkout of the "sounds" branch (DICE_SOUNDS, default
+ * sounds/); in the browser the page fetches them (web/emu/app.js: from GitHub as the FM-1 does, or from a copy beside
+ * the page where GitHub cannot be reached) and the worklet hands the bytes in (web/emu/app_worklet.js, dice_web_*) */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "conv.c"
 uint32_t shim_heap_used, shim_heap_peak;   /* (the device's heap counters: none here) */
 const uint32_t shim_heap_size = 278528;
+static uint16_t host_counts[NLANE];
+static int host_have;
 
-typedef struct {
-    const uint8_t *p;
-    size_t n, at;
-} host_mem_t;
-static int host_rd(void *ctx, void *b, unsigned k)
+/* a file's bytes (n) as lane l's sound number num, with net.c's checks; 0 = taken */
+static int host_take(int l, const uint8_t *b, uint32_t n, uint32_t maxn, int num, uint32_t ms)
 {
-    host_mem_t *m = ctx;
-    if (k > m->n - m->at)
-        k = (unsigned)(m->n - m->at);
-    memcpy(b, m->p + m->at, k);
-    m->at += k;
-    return (int)k;
+    snd_hdr_t h;
+    snd_t s;
+    if (n < sizeof h) {
+        dice_failed(l, "cut short");
+        return -1;
+    }
+    memcpy(&h, b, sizeof h);
+    h.name[sizeof h.name - 1u] = 0;
+    h.src[sizeof h.src - 1u] = 0;
+    if (snd_check(&h, (unsigned)l, maxn, n)) {
+        dice_failed(l, "not a sound for it");
+        return -1;
+    }
+    s.n = h.n;
+    s.d = malloc((h.n + 1u) / 2u);
+    memcpy(s.d, b + sizeof h, (h.n + 1u) / 2u);
+    dice_got(l, s, num, h.name, h.src, ms, n);
+    return 0;
 }
 
 #ifdef PLAT_WEB
@@ -1224,16 +1216,27 @@ static int host_rd(void *ctx, void *b, unsigned k)
 #pragma push_macro("__attribute__")
 #undef __attribute__
 #define DICE_EXPORT __attribute__((used, visibility("default")))
+#define WEB_INDEX 8                      /* the index's number in the asks (the lanes 0..7) */
 static struct {
     load_t what[NLANE];
     uint32_t want, sent, left, t0;
+    int16_t num[NLANE];
+    uint8_t index_wait, index_sent;
 } web;
-int net_busy(void) { return web.left != 0; }
+static char web_path[64];
+int net_busy(void) { return web.left != 0 || web.index_wait; }
+static void web_one_done(void)
+{
+    if (web.left && !--web.left) {
+        web.want = 0;
+        dice_done(plat_ms() - web.t0);
+    }
+}
 int net_load(uint32_t mask, const load_t *what)
 {
     snd_t old;
     int l;
-    if (web.left || !mask)
+    if (net_busy() || !mask)
         return -1;
     while (dice_take_old(&old))
         free(old.d);
@@ -1247,88 +1250,114 @@ int net_load(uint32_t mask, const load_t *what)
     web.want = mask;
     web.sent = 0;
     web.t0 = plat_ms();
+    web.index_wait = 1;                  /* the index first, every time (as net.c) */
+    web.index_sent = 0;
     return 0;
 }
-static void web_one_done(void)
-{
-    if (web.left && !--web.left) {
-        web.want = 0;
-        dice_done(plat_ms() - web.t0);
-    }
-}
-/* the worklet's: the next lane to fetch (lane + 1, 0 none), its path on raw.githubusercontent.com */
+/* the worklet's: the next file to fetch (its number + 1: a lane, or WEB_INDEX; 0 none), its path */
 DICE_EXPORT int dice_web_want(void)
 {
     int l;
+    if (web.index_wait)
+        return web.index_sent ? 0 : (web.index_sent = 1, WEB_INDEX + 1);
     for (l = 0; l < NLANE; l++)
         if ((web.want >> l & 1u) && !(web.sent >> l & 1u)) {
+            int k = snd_pick(web.what[l].pick, web.what[l].prev, host_have ? host_counts[l] : 0u);
             web.sent |= 1u << l;
+            if (k < 0) {
+                dice_failed(l, host_have ? "no sounds" : "no index");
+                web_one_done();
+                continue;
+            }
+            web.num[l] = (int16_t)k;
             return l + 1;
         }
     return 0;
 }
-DICE_EXPORT const char *dice_web_path(int l) { return l >= 0 && l < NLANE && web.what[l].path ? web.what[l].path : ""; }
+DICE_EXPORT const char *dice_web_path(int l)
+{
+    if (l == WEB_INDEX)
+        memcpy(web_path, SND_PATH "index.txt", sizeof SND_PATH "index.txt");
+    else if (l >= 0 && l < NLANE)
+        snd_path(web_path, (unsigned)l, web.num[l]);
+    else
+        web_path[0] = 0;
+    return web_path;
+}
 DICE_EXPORT uint8_t *dice_web_buf(uint32_t n) { return malloc(n ? n : 1u); }
 DICE_EXPORT void dice_web_seed(uint32_t s) { entropy_carry ^= s; }   /* the page's randomness, at the start */
 /* a file came (buf from dice_web_buf, freed here); from_copy: from the copy beside the page, not from GitHub */
 DICE_EXPORT void dice_web_got(int l, uint8_t *buf, uint32_t n, uint32_t ms, int from_copy)
 {
-    host_mem_t m = {buf, n, 0};
-    snd_t s;
-    char why[32] = "";
-    if (l < 0 || l >= NLANE) {
-        free(buf);
-        return;
-    }
-    if (conv_flac(host_rd, &m, web.what[l].maxn, web.what[l].level, &s, why, sizeof why) == 0) {
-        dice_got(l, s, ms, n);
-        if (from_copy)
+    if (l == WEB_INDEX) {
+        if (!snd_index_parse((const char *)buf, n, host_counts)) {
+            host_have = 1;
+            dice_index(host_counts);
+        }
+        web.index_wait = 0;
+    } else if (l >= 0 && l < NLANE) {
+        if (host_take(l, buf, n, web.what[l].maxn, web.num[l], ms) == 0 && from_copy)
             copy(ld.why[l], "a copy: no GitHub here", sizeof ld.why[l]);
-    } else {
-        dice_failed(l, why);
+        web_one_done();
     }
     free(buf);
-    web_one_done();
 }
 DICE_EXPORT void dice_web_fail(int l, int not_found)
 {
-    if (l >= 0 && l < NLANE)
+    if (l == WEB_INDEX)
+        web.index_wait = 0;              /* (the lanes then fail: no index, unless one was had before) */
+    else if (l >= 0 && l < NLANE) {
         dice_failed(l, not_found ? "not found" : "no network");
-    web_one_done();
+        web_one_done();
+    }
 }
 #pragma pop_macro("__attribute__")
 #else
 int net_busy(void) { return 0; }
+static uint8_t host_buf[1 << 16];
+static int host_file(const char *rel)    /* a file of the sounds' checkout into host_buf: its bytes, -1 none */
+{
+    const char *dir = getenv("DICE_SOUNDS");
+    char path[512];
+    FILE *f;
+    int n;
+    snprintf(path, sizeof path, "%s/%s", dir ? dir : "sounds", rel);
+    f = fopen(path, "rb");
+    if (!f)
+        return -1;
+    n = (int)fread(host_buf, 1, sizeof host_buf, f);
+    fclose(f);
+    return n;
+}
 int net_load(uint32_t mask, const load_t *what)
 {
     uint32_t t0 = plat_ms();
-    int l;
+    int l, n;
     snd_t old;
     while (dice_take_old(&old))
         free(old.d);
+    n = host_file("index.txt");
+    if (n > 0 && !snd_index_parse((const char *)host_buf, (unsigned)n, host_counts)) {
+        host_have = 1;
+        dice_index(host_counts);
+    }
     for (l = 0; l < NLANE; l++) {
-        const char *dir = getenv("DICE_SAMPLES"), *p;
-        char path[512], why[32] = "";
-        static uint8_t buf[1 << 20];
-        host_mem_t m = {buf, 0, 0};
-        snd_t s;
-        FILE *f;
+        char path[64];
+        int k;
         if (!(mask >> l & 1u))
             continue;
         dice_loading(l);
-        p = strstr(what[l].path, "one-shots/");
-        snprintf(path, sizeof path, "%s/%s", dir ? dir : "samples", p ? p + 10 : what[l].path);
-        f = fopen(path, "rb");
-        if (!f) {
-            dice_failed(l, "no file");
+        k = snd_pick(what[l].pick, what[l].prev, host_have ? host_counts[l] : 0u);
+        if (k < 0) {
+            dice_failed(l, host_have ? "no sounds" : "no index");
             continue;
         }
-        m.n = fread(buf, 1, sizeof buf, f);
-        fclose(f);
-        if (conv_flac(host_rd, &m, what[l].maxn, what[l].level, &s, why, sizeof why) == 0)
-            dice_got(l, s, 1, (uint32_t)m.n);
+        snd_path(path, (unsigned)l, k);
+        n = host_file(path + sizeof SND_PATH - 1u);
+        if (n < 0)
+            dice_failed(l, "no file");
         else
-            dice_failed(l, why);
+            host_take(l, host_buf, (uint32_t)n, what[l].maxn, k, 1);
     }
     dice_done(plat_ms() - t0);
     return 0;

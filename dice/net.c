@@ -1,10 +1,11 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 Charles Vestal
  * Copyright (C) 2026 the COSMOS contributors, the DICE contributors */
-/* DICE's network side, built against the SDK's lwIP headers: one task loads the lanes asked for. One connection to
- * raw.githubusercontent.com carries them all (HTTP/1.1 keep-alive); each request asks for the file's start only (a
- * Range as long as the lane can use), and conv.c decodes the FLAC as it arrives. What dr_flac does not read of a
- * body is read and thrown away, so the next request finds the connection clean. The connection and TLS are
+/* DICE's network side, built against the SDK's lwIP headers: one task loads the lanes asked for, ready-made sounds
+ * (sounds.h) from the repository's "sounds" branch on raw.githubusercontent.com. One connection carries it all
+ * (HTTP/1.1 keep-alive): the index first (each lane's count: sounds can be added without a new firmware), then a
+ * file for each lane, its header checked and its ADPCM data read straight into the sound's own memory. What is not
+ * used of a body is read and thrown away, so the next request finds the connection clean. The connection and TLS are
  * COSMOS's (fm1-radio's net/radio_net.c, cut down: BearSSL, TLS 1.2, ECDHE + AES-GCM); the server's certificate is
  * NOT checked (no roots, no clock): the worst a man in the middle can do is change the drums. */
 #include <stdint.h>
@@ -15,6 +16,7 @@
 #include "plat.h"
 #include "bearssl.h"
 #include "dice.h"
+#include "sounds.h"
 
 extern int snprintf(char *buf, unsigned long sz, const char *f, ...);
 extern void *malloc(unsigned long n);
@@ -24,8 +26,6 @@ extern uint32_t shim_heap_used, shim_heap_peak;
 void br_fm1_yield(void) { os_time_dly(0); }        /* BearSSL's long computations let WiFi's tasks run (inner.h) */
 void dice_entropy(uint8_t *p, unsigned n);          /* app.c */
 #define cosmos_entropy dice_entropy
-
-#include "conv.c"
 
 #define HOST "raw.githubusercontent.com"
 static char why[32];
@@ -228,15 +228,14 @@ static int conn_open(conn_t *c, const char *host, uint32_t *dns, uint32_t *tcp)
 }
 
 
-/* a body being read: conv.c's reader, held to its length */
+/* a body being read, held to its length */
 typedef struct {
     conn_t *c;
     uint32_t left;                       /* the body's bytes not read yet */
     uint32_t got;
 } body_t;
-static int body_rd(void *ctx, void *buf, unsigned n)
+static int body_rd(body_t *b, void *buf, unsigned n)   /* > 0 bytes, 0 the end, < 0 an error */
 {
-    body_t *b = ctx;
     int r;
     if (!b->left)
         return 0;
@@ -249,17 +248,28 @@ static int body_rd(void *ctx, void *buf, unsigned n)
     }
     return r;
 }
-
-/* GET the start of path (bytes 0..range-1) on an open connection, kept open unless last; its headers read. The
- * body's length in *len; 0 = ready to read it, -1 = the connection is no good (why says why) */
-static int get_head(conn_t *c, const char *path, uint32_t range, int last, uint32_t *len)
+static int body_full(body_t *b, void *buf, unsigned n)  /* exactly n bytes; 0 = had */
 {
-    char req[320], line[160];
+    uint8_t *p = buf;
+    while (n) {
+        int r = body_rd(b, p, n);
+        if (r <= 0)
+            return -1;
+        p += r;
+        n -= (unsigned)r;
+    }
+    return 0;
+}
+
+/* GET path on an open connection, kept open unless last; its headers read. The body's length in *len; 0 = ready to
+ * read it, -1 = the connection is no good (why says why), -2 = an HTTP error (its body is there to read past) */
+static int get_head(conn_t *c, const char *path, int last, uint32_t *len)
+{
+    char req[256], line[160];
     int n, status = 0;
     *len = 0xFFFFFFFFu;
-    n = snprintf(req, sizeof req, "GET %s HTTP/1.1\r\nHost: " HOST "\r\nUser-Agent: DICE-FM1/0.1\r\n"
-                 "Range: bytes=0-%u\r\nAccept-Encoding: identity\r\nConnection: %s\r\n\r\n", path,
-                 (unsigned)(range - 1u), last ? "close" : "keep-alive");
+    n = snprintf(req, sizeof req, "GET %s HTTP/1.1\r\nHost: " HOST "\r\nUser-Agent: DICE-FM1/0.2\r\n"
+                 "Accept-Encoding: identity\r\nConnection: %s\r\n\r\n", path, last ? "close" : "keep-alive");
     if (br_sslio_write_all(&c->tls->io, req, (size_t)n) < 0 || br_sslio_flush(&c->tls->io) < 0) {
         snprintf(why, sizeof why, "tls error %d", br_ssl_engine_last_error(&c->tls->cc.eng));
         return -1;
@@ -311,62 +321,114 @@ static int get_head(conn_t *c, const char *path, uint32_t range, int last, uint3
         why_to("no length");
         return -1;
     }
-    if (status != 200 && status != 206) {
+    if (status != 200) {
         snprintf(why, sizeof why, "http %d", status);
-        return -2;                       /* the body is still there to read past */
+        return -2;
     }
     return 0;
 }
 
-/* how much of a file a lane can use: its seconds and a quarter, at FLAC's worst (stereo 16 bit, barely packed),
- * and the headers' room */
-static uint32_t range_for(uint32_t maxn) { return (maxn + LANE_RATE / 4u) * 8u + 16384u; }
+/* a lane's sound from its body (len bytes): the header checked, the data into memory of its own */
+static int take_sound(body_t *b, uint32_t len, int lane, uint32_t maxn, snd_t *s, snd_hdr_t *h)
+{
+    if (len < sizeof *h || body_full(b, h, sizeof *h)) {
+        why_to("cut short");
+        return -1;
+    }
+    h->name[sizeof h->name - 1u] = 0;
+    h->src[sizeof h->src - 1u] = 0;
+    if (snd_check(h, (unsigned)lane, maxn, len)) {
+        why_to("not a sound for it");
+        return -1;
+    }
+    s->n = h->n;
+    s->d = malloc((h->n + 1u) / 2u);
+    if (!s->d) {
+        why_to("no memory");
+        return -1;
+    }
+    if (body_full(b, s->d, (h->n + 1u) / 2u)) {
+        free(s->d);
+        s->d = 0;
+        if (!why[0])
+            why_to("cut short");
+        return -1;
+    }
+    return 0;
+}
 
 static void load_task(void *arg)
 {
     uint32_t t0 = shim_ms(), mask = job_mask;
     conn_t c = {-1, 0, 0};
     uint8_t *scratch;
-    int lane, open = 0;
+    uint16_t counts[NLANE];
+    int lane, open = 0, have = 0;
     (void)arg;
     shim_heap_peak = shim_heap_used;    /* the load's own most (app.c shows it on the WiFi page) */
-    scratch = malloc(512);
-    for (lane = 0; lane < NLANE; lane++) {
-        snd_t s, old;
-        uint32_t len = 0, t1, last;
+    scratch = malloc(SND_INDEX_MAX);
+    for (lane = -1; lane < NLANE; lane++) {   /* (-1: the index) */
+        char path[64];
+        uint32_t len = 0, t1 = shim_ms(), last;
         body_t b;
-        int r;
+        int r, k = -1;
+        snd_t s, old;
+        snd_hdr_t h;
         while (dice_take_old(&old))      /* the sounds the render let go of */
             free(old.d);
-        if (!(mask >> lane & 1u))
+        if (lane >= 0 && !(mask >> lane & 1u))
             continue;
-        dice_loading(lane);
+        if (lane >= 0) {
+            dice_loading(lane);
+            if (!have) {
+                dice_failed(lane, why[0] ? why : "no index");
+                continue;
+            }
+            k = snd_pick(job[lane].pick, job[lane].prev, counts[lane]);
+            if (k < 0) {
+                dice_failed(lane, "no sounds");
+                continue;
+            }
+            snd_path(path, (unsigned)lane, k);
+        } else {
+            memcpy(path, SND_PATH "index.txt", sizeof SND_PATH "index.txt");
+        }
         why[0] = 0;
-        t1 = shim_ms();
-        last = !(mask >> (lane + 1));
+        last = lane >= 0 && !(mask >> (lane + 1));
         if (!open) {
             uint32_t dns, tcp;
             if (conn_open(&c, HOST, &dns, &tcp)) {
-                dice_failed(lane, why);
+                if (lane >= 0)
+                    dice_failed(lane, why);
                 continue;
             }
             open = 1;
         }
-        r = get_head(&c, job[lane].path, range_for(job[lane].maxn), last, &len);
+        r = get_head(&c, path, (int)last, &len);
         if (r == -1) {
             conn_close(&c);
             open = 0;
-            dice_failed(lane, why);
+            if (lane >= 0)
+                dice_failed(lane, why);
             continue;
         }
         b.c = &c;
         b.left = len;
         b.got = 0;
-        if (r == 0 && conv_flac(body_rd, &b, job[lane].maxn, job[lane].level, &s, why, sizeof why) == 0)
-            dice_got(lane, s, shim_ms() - t1, b.got);
-        else
+        if (lane < 0) {                  /* the index */
+            if (r == 0 && scratch && len <= SND_INDEX_MAX && !body_full(&b, scratch, len) &&
+                !snd_index_parse((const char *)scratch, len, counts)) {
+                have = 1;
+                dice_index(counts);
+            } else if (!why[0]) {
+                why_to("bad index");
+            }
+        } else if (r == 0 && take_sound(&b, len, lane, job[lane].maxn, &s, &h) == 0) {
+            dice_got(lane, s, k, h.name, h.src, shim_ms() - t1, b.got);
+        } else {
             dice_failed(lane, why[0] ? why : "failed");
-        while (b.left && scratch && body_rd(&b, scratch, 512) > 0)   /* the rest of the body: the next one's way */
+        }
+        while (b.left && scratch && body_rd(&b, scratch, SND_INDEX_MAX) > 0)   /* the rest: the next one's way */
             ;
         if (b.left || last) {
             conn_close(&c);

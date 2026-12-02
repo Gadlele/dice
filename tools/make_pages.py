@@ -8,9 +8,10 @@
   probe/install/, probe/firmware/   DICE PROBE's
   try/                          DICE in the browser: the firmware itself on a simulated FM-1 (dice/build/emu, from
                                 ./build.sh dice --web with tools/wasm/emcc on the PATH), and the copy of its sounds
-                                for a page that cannot reach GitHub (tools/emu_copy.py)
+                                for a page that cannot reach GitHub (tools/emu_copy.py, from a checkout of the "sounds"
+                                branch)
 
-  tools/make_pages.py DICE.fwsc PROBE.fwsc VERSION SAMPLE_PI_ONE_SHOTS OUT_DIR"""
+  tools/make_pages.py DICE.fwsc PROBE.fwsc VERSION SOUNDS_DIR OUT_DIR"""
 import shutil
 import subprocess
 import sys
@@ -19,7 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def main(dice_pkg, probe_pkg, version, one_shots, out):
+def main(dice_pkg, probe_pkg, version, sounds, out):
     out = Path(out)
     tools = ROOT / "tools"
     subprocess.run([sys.executable, str(tools / "make_install.py"), str(ROOT / "dice"), dice_pkg, version, str(out)],
@@ -38,7 +39,7 @@ def main(dice_pkg, probe_pkg, version, one_shots, out):
     if not (emu / "app.wasm").exists():
         raise SystemExit(f"{emu}: build the emulator first (PATH=$PWD/tools/wasm:$PATH ./build.sh dice --web)")
     shutil.copytree(emu, out / "try", ignore=shutil.ignore_patterns("o2", "copy"))
-    subprocess.run([sys.executable, str(tools / "emu_copy.py"), one_shots, str(out / "try")], check=True)
+    subprocess.run([sys.executable, str(tools / "emu_copy.py"), sounds, str(out / "try")], check=True)
     print(f"site: {out}")
 
 
