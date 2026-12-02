@@ -882,6 +882,8 @@ static void lights(void)
 }
 
 /* ---- drawing */
+#include "wm.c"
+
 static void row(int y, const char *t, uint16_t c, const char *right, uint16_t rc)
 {
     char cut[64];
@@ -969,6 +971,11 @@ static void draw_pass(void)
     row(4 + 17 * ROW, plat_ms() < ui.msg_until ? ui.msg[0] : "", C_TXT, plat_ms() < ui.msg_until ? ui.msg[1] : 0, C_MID);
 }
 
+void app_splash(void)                    /* at boot: black; the die rolls in from app_frame (draw_intro) */
+{
+    lcd_fill(0, 0, 240, 240, C_BLACK);
+}
+
 void app_ui_init(void)
 {
     lcd_fill(0, 0, 240, 240, C_BLACK);
@@ -981,8 +988,18 @@ void app_frame(void)
     static uint32_t last_draw;
     static int last_view = -1;
     static uint8_t last_head = 0xFF;
+    static uint32_t t0, last_intro;
     uint32_t now = plat_ms();
     int view;
+    if (!t0)
+        t0 = now | 1u;
+    if (now - t0 < INTRO_MS) {           /* power-on: the die rolls in */
+        if (now - last_intro >= 30u) {
+            last_intro = now;
+            draw_intro(now - t0);
+        }
+        return;
+    }
     input();
     g_poll();
     if (!ui.rolled_once && plat_wifi_state() == WIFI_CONNECTED && !net_busy())
@@ -1016,6 +1033,7 @@ void app_frame(void)
     if (ui.redraw) {
         ui.redraw = 0;
         last_draw = now;
+        wm_update(now);
         if (ui.fx)
             draw_fx();
         else if (ui.screen == S_MAIN)

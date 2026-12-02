@@ -12,6 +12,7 @@
 #define APP_BLOCK 256u
 #define APP_CANVAS_PX (240u * 48u)       /* a strip at a time: WiFi's buffers need the pool (gfx.c) */
 #define APP_BIG_FONT FONT_M
+#define APP_SPLASH                       /* black at boot: the die rolls in from app_frame */
 
 /* the store: the panel calibration (the platform's), the radio's address and calibration (OBJ_BLE), the networks
  * kept (OBJ_WIFI) */
@@ -22,6 +23,7 @@ void app_init(void);
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12);
 void app_panic(void);
 void app_ui_init(void);
+void app_splash(void);
 void app_frame(void);
 void app_input_only(void);
 void app_say(const char *a, const char *b);
