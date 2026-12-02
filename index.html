@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DICE · firmware for the M-VAVE FM-1</title>
 <meta name="description" content="A drum machine for the M-VAVE FM-1 that downloads its own sounds over WiFi: roll the dice for a new kit, lock what you like, roll the rest.">
-<meta property="og:title" content="DICE 0.9.8">
+<meta property="og:title" content="DICE 0.9.9">
 <meta property="og:description" content="A drum machine for the M-VAVE FM-1 that downloads its own sounds over WiFi: roll the dice for a new kit, lock what you like, roll the rest.">
 <meta property="og:image" content="img/device.png">
 <link rel="icon" href="img/icon.png">
@@ -104,7 +104,7 @@ footer p { margin: 0 0 10px; max-width: 70em; } footer a { color: var(--mid); }
   </header>
   <div class="hero">
     <div>
-      <div class="kicker">Firmware for the M-VAVE FM-1 · 0.9.8</div>
+      <div class="kicker">Firmware for the M-VAVE FM-1 · 0.9.9</div>
       <h1>DICE</h1>
       <p class="lead">A drum machine that fetches its sounds itself, over WiFi, from about 560 free drum hits. Roll the dice for a new kit, lock the sounds you like, roll the rest; eight lanes, up to 64 steps, swing, a distortion and a delay in time, punch-in effects and patterns that write and mutate themselves.</p>
       <div class="cta">
@@ -121,14 +121,15 @@ footer p { margin: 0 0 10px; max-width: 70em; } footer a { color: var(--mid); }
 <section>
   <div class="wrap news">
     <div class="body">
-      <h2>What's new in 0.9.8</h2>
+      <h2>What's new in 0.9.9</h2>
       <p class="date">2026-12-02</p>
-<ul><li><b>Clean at full volume</b>: the output is 12 dB lower. On the FM-1, MASTER past half distorted in headphones (the audio's load was under 20 % with no dropouts: the level, not the processor); full MASTER now gives what half gave. The emulator is quieter by as much.</li></ul>
+<ul><li><b>Louder, still clean</b>: a compressor on the master holds the drums' peaks down (8:1 over about -29 dBFS, letting go in about 45 ms) and brings the rest up by 8 dB, under a soft ceiling at about -15 dBFS (0.9.8 peaked up to -14.5, clean). In the simulator, on the same three kits: about 7 dB louder on average than 0.9.8, peaks no higher.</li></ul>
     </div>
     <aside class="versions">
       <h3>Versions</h3>
       <ul>
-      <li><b>0.9.8</b><span>2026-12-02</span> <em>latest</em></li>
+      <li><b>0.9.9</b><span>2026-12-02</span> <em>latest</em></li>
+      <li><b>0.9.8</b><span>2026-12-02</span></li>
       <li><b>0.9.7</b><span>2026-12-02</span></li>
       <li><b>0.9.6</b><span>2026-12-02</span></li>
       <li><b>0.9.5</b><span>2026-12-02</span></li>
@@ -254,7 +255,7 @@ footer p { margin: 0 0 10px; max-width: 70em; } footer a { color: var(--mid); }
     <h2>Ready?</h2>
     <p class="sub" style="margin-inline:auto">Try it first in the browser, no FM-1 needed, or install it now.</p>
     <div class="cta">
-      <a class="btn primary" href="install/">Install DICE 0.9.8</a>
+      <a class="btn primary" href="install/">Install DICE 0.9.9</a>
       <a class="btn ghost" href="try/">Try it in your browser</a>
       <a class="btn ghost" href="https://github.com/Gadlele/dice">Source on GitHub</a>
     </div>
