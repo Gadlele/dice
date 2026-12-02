@@ -303,7 +303,7 @@ static void draw_main(void)
     if (now < ui.msg_until)
         row(240 - ROW - 1, ui.msg[0], C_TXT, ui.msg[1], C_MID);
     else
-        keys(240 - ROW - 1, "REC: dice  ARP: roll  SAVE: lock  SEQ: pattern");   /* (PRESET: BPM) */
+        keys(240 - ROW - 1, "REC: dice  ARP: lane  SAVE: lock  SEQ: pattern");   /* (PRESET: BPM) */
 }
 
 /* FX held: the effect held, big; the map of the white keys, small; the mutes; the macros */
@@ -502,67 +502,54 @@ static void param(int y, const char *key, const char *what, const char *val, int
     cv_text(236 - text_w(&FONT_XS, val), 0, &FONT_XS, val, on ? C_TXT : C_MID);
     cv_blit(0, (uint32_t)y);
 }
-#define GRID_Y 24
-#define GRID_H 14
+#define GRID_Y (24 + 7 * ROW + 6)
+#define GRID_H 9
 static void draw_gen(void)
 {
     static const char *const MODE[2] = {"ORBIT", "DRIFT"};
-    static const char *const KN[4] = {"DENS", "ROT", "EVERY", "AMT"};
-    char t[48], v[4][16];
-    uint32_t a[4];
-    uint16_t c[4] = {C_ON, C_TXT, RGB(90, 200, 245), C_ON};
+    char t[48];
     int l, i;
     uint32_t base = (uint32_t)ui.page * 16u;
     draw_top("PATTERN");
-    for (l = 0; l < NLANE; l++) {        /* the whole pattern (up to 64 steps): a lane a row, its colour at the left,
-                                          * the one picked on a lighter ground, the playhead a column */
+    put_int(t, gen.dens);
+    param(24, "K1", "density", gen.dens ? t : "OFF: YOURS", gen.dens * 32, gen.dens != 0);
+    put_int(t, gen.rot);
+    param(24 + ROW, "K2", "rotate", t, len > 1 ? gen.rot * 256 / (len - 1) : 0, 1);
+    if (gen.every)
+        put(put_int(t, DG_EVERY_N[gen.every]), DG_EVERY_N[gen.every] == 1 ? " TURN" : " TURNS");
+    param(24 + 2 * ROW, "K3", "mutate every", gen.every ? t : "OFF", gen.every * 256 / 5, gen.every != 0);
+    put_int(t, gen.amt);
+    param(24 + 3 * ROW, "K4", "amount", t, gen.amt * 256 / 127, 1);
+    put_int(t, gen.feel);
+    param(24 + 4 * ROW, "SELECT", "lane", gen.lane ? LANE[gen.lane - 1u].name : "ALL", -1, 1);
+    param(24 + 5 * ROW, "ALGO", "feel", t, gen.feel * 256 / 127, 1);
+    param(24 + 6 * ROW, "HOME", "mode", MODE[gen.mode & 1u], -1, 1);
+    for (l = 0; l < NLANE; l++) {
         int sel = gen.lane ? l == (int)gen.lane - 1 : l == ui.sel;
         uint16_t bg = sel ? RGB(44, 50, 66) : C_BLACK;
         cv_begin(240, GRID_H, bg);
-        cell(4, 2, 7, GRID_H - 4, LANE[l].rgb, bg);
+        cell(4, 1, 7, GRID_H - 2, LANE[l].rgb, bg);
         for (i = 0; i < len; i++) {
             int32_t x0 = 16 + i * 220 / len, x1 = 16 + (i + 1) * 220 / len, w = x1 - x0 - (len > 32 ? 0 : 1);
-            uint8_t vv = vel[l][i];
+            uint8_t v = vel[l][i];
             int head = playing && (uint32_t)i == playhead;
             if (w < 1)
                 w = 1;
             if (head)
                 cv_rect(x0, 0, x1 - x0, GRID_H, C_HEAD);
-            if (vv)
-                cell(x0, vv >= 90 ? 2 : 4, w, vv >= 90 ? GRID_H - 4 : GRID_H - 8,
-                     head ? light(LANE[l].rgb) : vv >= 90 ? LANE[l].rgb : dim(LANE[l].rgb), head ? C_HEAD : bg);
+            if (v)
+                cell(x0, 1, w, GRID_H - 2, head ? light(LANE[l].rgb) : v >= 90 ? LANE[l].rgb : dim(LANE[l].rgb),
+                     head ? C_HEAD : bg);
             else
-                cv_rect(x0, 5, w, GRID_H - 10, head ? C_HEADC : i % 4 == 0 ? C_CELL4 : C_CELL);
+                cv_rect(x0, 3, w, GRID_H - 6, head ? C_HEADC : i % 4 == 0 ? C_CELL4 : C_CELL);
         }
         cv_blit(0, (uint32_t)(GRID_Y + l * GRID_H));
     }
-    cv_begin(240, 5, C_BLACK);           /* the page on the keys, under the grid */
-    if (pages() > 1)
+    if (pages() > 1) {                   /* the page on the keys, under the grid */
+        cv_begin(240, 4, C_BLACK);
         cell(16 + (int32_t)base * 220 / len, 1, 16 * 220 / len, 3, C_MID, C_BLACK);
-    cv_blit(0, GRID_Y + NLANE * GRID_H + 1);
-    /* the other controls: a line each, a bar for how far */
-    param(GRID_Y + NLANE * GRID_H + 8, "SELECT", "lane", gen.lane ? LANE[gen.lane - 1u].name : "ALL", -1, 1);
-    put_int(t, gen.feel);
-    param(GRID_Y + NLANE * GRID_H + 8 + ROW, "ALGO", "feel", t, gen.feel * 256 / 127, 1);
-    param(GRID_Y + NLANE * GRID_H + 8 + 2 * ROW, "HOME", "mode", MODE[gen.mode & 1u], -1, 1);
-    /* the knobs, as on the home screen */
-    if (gen.dens)
-        put_int(v[0], gen.dens);
-    else
-        put(v[0], "YOURS");
-    a[0] = gen.dens * 32u;
-    put_int(v[1], gen.rot);
-    a[1] = len > 1 ? gen.rot * 256u / (len - 1u) : 0;
-    if (gen.every)
-        put_int(v[2], DG_EVERY_N[gen.every]);   /* (EVERY 4: every 4 turns) */
-    else
-        put(v[2], "OFF");
-    a[2] = gen.every * 256u / 5u;
-    put_int(v[3], gen.amt);
-    a[3] = gen.amt * 256u / 127u;
-    if (!gen.dens)
-        c[0] = C_LOW;
-    knob_strip(LANE_Y + NLANE * LANE_H + 2 + ROW + 1, KN, v, a, c);
+        cv_blit(0, GRID_Y + NLANE * GRID_H + 1);
+    }
     if (plat_ms() < ui.msg_until)
         row(240 - ROW - 1, ui.msg[0], C_TXT, ui.msg[1], C_MID);
     else
