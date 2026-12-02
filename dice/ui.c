@@ -142,9 +142,26 @@ static void draw_top(const char *title)
     int32_t tx;
     int home = title[0] == 'D';          /* (the home screen: the name in the middle) */
     int32_t rx;
-    cv_begin(240, 20, C_BLACK);
-    tx = home ? 120 - (17 + text_w(&FONT_S, title)) / 2 : 4;
-    die(tx, 4, 12, busy ? (int)(now / 90u % 6u) + 1 : 5, busy ? C_ON : APP_SPLASH_RGB, C_BLACK);
+    uint32_t ph = playhead;
+    cv_begin(240, 22, C_BLACK);
+    tx = home ? 120 - (17 + text_w(&FONT_S, title) ) / 2 : 4;
+    if (busy)
+        die(tx, 4, 12, (int)(now / 90u % 6u) + 1, C_ON, C_BLACK);
+    else if (playing && ph % 4u == 0u)   /* the beat: the die swells a pixel, lit; the bar's first white */
+        die(tx - 1, 3, 14, 5, ph % 16u == 0u ? C_WHITE : light(APP_SPLASH_RGB), C_BLACK);
+    else
+        die(tx, 4, 12, 5, APP_SPLASH_RGB, C_BLACK);
+    if (playing && !(perf_mute & 1u)) {  /* under the header, the kick's line: lit on a kick, fading over two steps */
+        uint32_t d;
+        for (d = 0; d < 3u; d++) {
+            uint8_t v = vel[L_KICK][(ph + len - d) % len];
+            if (v) {
+                uint16_t k = LANE[L_KICK].rgb;
+                cv_rect(0, 20, 240, 2, d == 0 ? (v >= 127 ? light(k) : k) : d == 1 ? dim(k) : quarter(k));
+                break;
+            }
+        }
+    }
     cv_text(tx + 17, 2, &FONT_S, title, APP_SPLASH_RGB);
     {
         char *q = put(put_int(t, bpm), " BPM ");
