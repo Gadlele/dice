@@ -2,6 +2,11 @@
 
 DICE's versions, newest first. All of them are betas: none has been tried on an FM-1 yet.
 
+## 0.9.5 — 2026-12-02
+
+- **The beat on screen**: the small die in the header swells and lights on every beat, white on the bar's first;
+  under the header a thin line in the kick's colour lights on each kick and fades over the next two steps.
+
 ## 0.9.4 — 2026-12-02
 
 - The die no longer turns behind the screens: it stays, still and faint, behind the WiFi pages alone.
