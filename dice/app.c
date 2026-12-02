@@ -16,7 +16,8 @@
  *   SAVE         lock the lane picked: the dice leaves it
  *   HOME         clear the lane's steps
  *   FX (held)    PUNCH-IN (fx.c): the white keys hold effects, black keys 1..8 mute lanes, the knobs are macros
- *   SEQ          the PATTERN page (Fantasma 2.0's generator): EUCLID and MUTATE, OCT+ the pattern dice, OCT- back
+ *   SEQ          the PATTERN page (Fantasma 2.0's generator): EUCLID and MUTATE, EDIT the pattern dice, ENV back;
+ *                OCT- / OCT+ the page there too, the whole pattern drawn small
  *   SEL          the WiFi networks (and the password)      GLO  WiFi on or off
  * The keys light the lane's steps on the page; the step playing blinks.
  *
@@ -343,8 +344,8 @@ static uint32_t rnd_n(uint32_t n) { return n ? rnd() % n : 0u; }
  * (0 off: the steps are yours; 1..8 a whole kit as euclidean rhythms, sparse to busy), ROT (the pattern turned),
  * LANE (ALL the kit; one lane: DENS its hits, eighths of the length). MUTATE: EVERY (off, 1 2 4 8 16 turns of the
  * pattern), AMOUNT (how many hits move, come or go), MODE (ORBIT from the pattern dialled, DRIFT from the last),
- * FEEL (steps between the beats softer; an accent on the first kick). OCT+ DICE: a new pattern at random, the drum
- * machine way; OCT- back to the pattern dialled (the anchor, gone at power-off) */
+ * FEEL (steps between the beats softer; an accent on the first kick). EDIT DICE: a new pattern at random, the drum
+ * machine way; ENV back to the pattern dialled (the anchor, gone at power-off) */
 static const uint8_t DG_KIT[8][NLANE] = {
     /* KICK SNARE CLAP HATC HATO TOM PERC CYM */
     {1, 0, 0, 0, 0, 0, 0, 0}, {2, 1, 0, 0, 0, 0, 0, 0}, {2, 1, 0, 4, 0, 0, 0, 0}, {3, 2, 0, 4, 0, 0, 1, 0},
@@ -514,6 +515,7 @@ static struct {
     int sel;                             /* the lane picked */
     int page;                            /* the page of 16 steps on the white keys */
     uint8_t lock;                        /* lanes the dice leaves */
+    uint8_t len_max;                     /* the longest the pattern has been: the steps up to it are its own */
     uint8_t fx;                          /* FX is held: PUNCH-IN */
     int wnet;                            /* the network picked in the scan's list */
     char ssid[33], pass[64];
@@ -522,7 +524,7 @@ static struct {
     uint32_t msg_until;
     uint8_t redraw, rolled_once;
     uint32_t lights;
-} ui = {.sel = 0};
+} ui = {.sel = 0, .len_max = 16};
 
 static void copy(char *d, const char *s, unsigned max)
 {
@@ -686,6 +688,10 @@ static void input(void)
         }
         if (down >> B_SEQ & 1u)
             ui.screen = ui.screen == S_GEN ? S_MAIN : S_GEN;
+        if (down >> B_OCTUP & 1u)        /* the page of 16 steps, on both pages */
+            ui.page++;
+        if (down >> B_OCTDN & 1u)
+            ui.page--;
         if (down >> B_SEL & 1u) {
             ui.screen = S_NETS;
             ui.wnet = 0;
@@ -699,12 +705,18 @@ static void input(void)
             ui.sel = (int)clamp(ui.sel + e, 0, NLANE - 1);
         if (k1)
             bpm = (uint8_t)clamp((int32_t)bpm + k1, 50, 220);
-        if (k2) {                        /* longer: the new steps repeat the pattern there was */
-            uint32_t old = len, nl = (uint32_t)clamp((int32_t)len + k2, 1, NSTEP), st, l;
-            for (st = old; st < nl; st++)
+        if (k2) {                        /* longer than ever: the new steps repeat the pattern there was */
+            static uint32_t from, at;    /* (the length the knob started from: a turn goes a step at a time) */
+            uint32_t nl = (uint32_t)clamp((int32_t)len + k2, 1, NSTEP), st, l, now = plat_ms();
+            if (!from || now - at > 1500u)
+                from = ui.len_max;
+            at = now;
+            for (st = ui.len_max; st < nl; st++)
                 for (l = 0; l < NLANE; l++)
-                    vel[l][st] = vel[l][st % old];
-            len = (uint8_t)nl;
+                    vel[l][st] = vel[l][st % from];
+            if (nl > ui.len_max)
+                ui.len_max = (uint8_t)nl;
+            len = (uint8_t)nl;           /* (shorter, then longer again: the steps kept are as they were) */
         }
         if (k3)
             rv_send = (uint8_t)clamp((int32_t)rv_send + k3 * 2, 0, 127);
@@ -712,10 +724,6 @@ static void input(void)
             dl_send = (uint8_t)clamp((int32_t)dl_send + k4 * 2, 0, 127);
         if (g)
             dl_div = (uint8_t)clamp((int32_t)dl_div + g, 0, 3);
-        if (down >> B_OCTUP & 1u)
-            ui.page++;
-        if (down >> B_OCTDN & 1u)
-            ui.page--;
         if (down >> B_HOME & 1u)
             for (i = 0; i < NSTEP; i++)
                 vel[ui.sel][i] = 0;
@@ -738,11 +746,11 @@ static void input(void)
             gen.mode ^= 1u;
             app_say("MUTATE", gen.mode ? "DRIFT" : "ORBIT");
         }
-        if (down >> B_OCTUP & 1u) {
+        if (down >> B_EDIT & 1u) {
             g_dice();
             app_say("DICE", "A NEW PATTERN");
         }
-        if (down >> B_OCTDN & 1u) {
+        if (down >> B_ENV & 1u) {
             if (gen.has_anchor) {
                 g_back();
                 app_say("BACK", "TO THE PATTERN");
@@ -835,8 +843,10 @@ static void lights(void)
         keys |= 1u << BLACK[ui.sel];
         if (ui.lock >> ui.sel & 1u)
             btn |= 1u << B_SAVE;
-        if (ui.screen == S_GEN)
+        if (ui.screen == S_GEN) {
             btn |= 1u << B_SEQ;
+            dimb |= 1u << B_EDIT | 1u << B_ENV;   /* (PATTERN's dice and back) */
+        }
     }
     if (playing)
         btn |= 1u << B_PLAY;
@@ -1031,16 +1041,18 @@ static void draw_gen(void)
     put_int(t, gen.feel);
     row(24 + 5 * ROW, "ALGO FEEL", C_MID, t, C_TXT);
     row(24 + 6 * ROW, "HOME MODE", C_MID, MODE[gen.mode & 1u], C_TXT);
-    for (l = 0; l < NLANE; l++) {        /* the page, 8 x 16, small */
+    for (l = 0; l < NLANE; l++) {        /* the whole pattern, small (up to 64 steps), the page on the keys marked */
         cv_begin(240, 8, C_BLACK);
-        for (i = 0; i < 16; i++) {
-            uint32_t st = base + (uint32_t)i;
-            uint8_t x = vel[l][st];
-            if (st >= len)
-                continue;
-            cv_rect(50 + i * 11, 1, 9, 6, x ? (x >= 90 ? LANE[l].rgb : dim(LANE[l].rgb)) : st % 4u == 0u ? C_CELL4 : C_CELL);
-            if (playing && st == playhead)
-                cv_rect(50 + i * 11, 7, 9, 1, C_TXT);
+        for (i = 0; i < len; i++) {
+            int32_t x0 = 50 + i * 186 / len, x1 = 50 + (i + 1) * 186 / len, w = x1 - x0 - (len > 32 ? 0 : 1);
+            uint8_t x = vel[l][i];
+            if (w < 1)
+                w = 1;
+            cv_rect(x0, 1, w, 5, x ? (x >= 90 ? LANE[l].rgb : dim(LANE[l].rgb)) : i % 4 == 0 ? C_CELL4 : C_CELL);
+            if ((uint32_t)i >= base && (uint32_t)i < base + 16u)
+                cv_rect(x0, 7, x1 - x0, 1, C_MID);
+            if (playing && (uint32_t)i == playhead)
+                cv_rect(x0, 6, w, 2, C_TXT);
         }
         cv_rect(4, 2, 40, 4, l == ui.sel ? LANE[l].rgb : C_BLACK);
         cv_blit(0, (uint32_t)(24 + 7 * ROW + 4 + l * 8));
@@ -1048,7 +1060,7 @@ static void draw_gen(void)
     if (plat_ms() < ui.msg_until)
         row(240 - ROW - 1, ui.msg[0], C_TXT, ui.msg[1], C_MID);
     else
-        row(240 - ROW - 1, "OCT+ DICE  OCT- BACK", C_LOW, "SEQ BACK", C_LOW);
+        row(240 - ROW - 1, "EDIT DICE  ENV BACK  OCT PAGE", C_LOW, "SEQ BACK", C_LOW);
 }
 
 #define RULE "--------------------------------------"
