@@ -219,8 +219,9 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         }
         fx_block(mixbuf, m);
         for (i = 0; i < m; i++) {
-            int32_t x = fx_limit(fx_clip(mixbuf[i], 262143) * (int32_t)(master_q12 >> 2) / 8);   /* (x * MASTER / 32,
-                                                                                         * kept within 24 bits) */
+            int32_t x = fx_limit(fx_clip(mixbuf[i], 262143) * (int32_t)(master_q12 >> 2) / 32);   /* x * MASTER / 128:
+                                                 * 12 dB under 0.9.7, whose MASTER past half distorted in the FM-1's
+                                                 * headphones (full is now what half was); kept within 24 bits */
             lr[2 * (j + i)] = x;
             lr[2 * (j + i) + 1] = x;
         }

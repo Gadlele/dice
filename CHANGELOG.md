@@ -2,6 +2,12 @@
 
 DICE's versions, newest first. All of them are betas: none has been tried on an FM-1 yet.
 
+## 0.9.8 — 2026-12-02
+
+- **Clean at full volume**: the output is 12 dB lower. On the FM-1, MASTER past half distorted in headphones
+  (the audio's load was under 20 % with no dropouts: the level, not the processor); full MASTER now gives what half
+  gave. The emulator is quieter by as much.
+
 ## 0.9.7 — 2026-12-02
 
 - **The output kept within 24 bits**: past -4 dBFS a loud mix now bends softly towards full scale. The FM-1
