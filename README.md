@@ -23,7 +23,8 @@ Virtuosity Drums, cybernetic-samples, Frankensnare, the Meadowlark factory libra
 | Black keys 1–8 | pick a lane (and play it) |
 | OCT- / OCT+ | the page of 16 steps (up to four: 64 steps) |
 | SELECT | the lane, too |
-| KNOB1 / KNOB2 | the tempo (50–220 BPM) / the steps in the pattern (1–64; longer, the new steps repeat the pattern) |
+| PRESET | the tempo (50–220 BPM), on every page |
+| KNOB1 / KNOB2 | the swing (50 % straight to 75 %) / the steps in the pattern (1–64; longer, the new steps repeat the pattern) |
 | KNOB3 / KNOB4 | DIST, a distortion on the whole mix (0 clean) / the delay's send |
 | ALGORITHM | the delay's time: 1/16, 1/8, 1/8 dotted, 1/4 |
 | PLAY | start, stop |
@@ -36,7 +37,7 @@ Virtuosity Drums, cybernetic-samples, Frankensnare, the Meadowlark factory libra
 | SEL / GLO | the WiFi networks / WiFi on or off |
 
 The keys light the lane's steps on the page; the step playing blinks. The screen shows the eight lanes, the sound of
-the lane picked, the sends, and how long the last roll took; the WiFi page shows the RAM (the heap now and its most
+the lane picked and the four knobs (what each does, its value); how long a roll took shows for a moment at the bottom; the WiFi page shows the RAM (the heap now and its most
 during the last download) and whether the effects got their buffers. Nothing is saved yet: the pattern and the kit
 start over at each power-on.
 

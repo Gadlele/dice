@@ -8,7 +8,8 @@
  *   black keys   the first eight pick a lane (and play its sound)
  *   OCT- OCT+    the page of 16 steps (1..4: 64 steps)
  *   SELECT       the lane, too
- *   KNOB1 KNOB2  the tempo (50..220), the steps in the pattern (1..64)
+ *   PRESET       the tempo (50..220 BPM), on every page
+ *   KNOB1 KNOB2  the swing (50..75 %), the steps in the pattern (1..64)
  *   KNOB3 KNOB4  the distortion (DIST), the delay's send       ALGORITHM  the delay's time (1/16 1/8 1/8. 1/4)
  *   PLAY         start, stop
  *   REC          the dice: every lane not locked gets a new sound
@@ -89,6 +90,7 @@ static volatile uint8_t trig[NLANE];     /* the main loop's: play this lane now 
 static volatile uint8_t playing, restart;
 static volatile uint8_t vel[NLANE][NSTEP];   /* each lane's steps: 0 off, else the level (1..127) */
 static volatile uint8_t len = 16, bpm = 112, playhead;
+static volatile uint8_t swing = 50;      /* the 16ths' swing, %: 50 straight .. 75 (a pair's first step gets this much) */
 static volatile uint32_t seq_loops;      /* the pattern's turns since the start (MUTATE counts them) */
 static uint32_t spos;
 static int32_t mg[NLANE] = {32768, 32768, 32768, 32768, 32768, 32768, 32768, 32768};   /* the mutes' ramps, Q15 */
@@ -160,7 +162,7 @@ static int32_t mixbuf[MIX_N] PLAT_POOL;
 
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
-    uint32_t i, j, sps = 44100u * 60u / ((uint32_t)bpm * 4u);
+    uint32_t i, j, pair = 2u * 44100u * 60u / ((uint32_t)bpm * 4u), sps;
     int l;
     for (l = 0; l < NLANE; l++) {        /* a new sound waiting: in, and the old one out */
         slot_t *s = &slot[l];
@@ -193,6 +195,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                         if (vel[l][p])
                             voice_start(l, vel[l][p]);
                 }
+                sps = playhead & 1u ? pair - pair * swing / 100u : pair * swing / 100u;   /* (SWING) */
                 if (++spos >= sps) {
                     spos = 0;
                     if (playhead + 1u >= len) {
@@ -623,12 +626,14 @@ static void input(void)
     uint32_t btn = plat_buttons(), down = btn & ~ui.btn, keys = plat_keys(), kdown = keys & ~ui.keys,
              kup = ui.keys & ~keys;
     int32_t e = plat_enc(EN_SELECT), g = plat_enc(EN_ALGO), k1 = plat_enc(EN_K1), k2 = plat_enc(EN_K2),
-            k3 = plat_enc(EN_K3), k4 = plat_enc(EN_K4);
+            k3 = plat_enc(EN_K3), k4 = plat_enc(EN_K4), pr = plat_enc(EN_PRESET);
     int i, fx = (btn >> B_FX & 1u) && (ui.screen == S_MAIN || ui.screen == S_GEN);
     ui.btn = btn;
     ui.keys = keys;
-    if (e || g || k1 || k2 || k3 || k4 || down || kdown || kup)
+    if (e || g || k1 || k2 || k3 || k4 || pr || down || kdown || kup)
         ui.redraw = 1;
+    if (pr)                              /* PRESET: the tempo, on every page */
+        bpm = (uint8_t)clamp((int32_t)bpm + pr, 50, 220);
     if (down >> B_GLO & 1u) {
         int on = plat_wifi_state() == WIFI_OFF;
         plat_wifi_on(on);
@@ -705,7 +710,7 @@ static void input(void)
         if (e)
             ui.sel = (int)clamp(ui.sel + e, 0, NLANE - 1);
         if (k1)
-            bpm = (uint8_t)clamp((int32_t)bpm + k1, 50, 220);
+            swing = (uint8_t)clamp((int32_t)swing + k1, 50, 75);
         if (k2) {                        /* longer than ever: the new steps repeat the pattern there was */
             static uint32_t from, at;    /* (the length the knob started from: a turn goes a step at a time) */
             uint32_t nl = (uint32_t)clamp((int32_t)len + k2, 1, NSTEP), st, l, now = plat_ms();
@@ -978,24 +983,36 @@ static void draw_main(void)
     v[0] = 0;
     if (slot[l].cur.d)
         put_sec(v, slot[l].cur.n * 1000u / LANE_RATE);
-    row(LANE_Y + NLANE * LANE_H + 2, t, C_TXT, v, C_MID);
-    v[0] = 0;
-    if (ld.why[l][0])                    /* what went wrong with this lane's last sound */
-        put(put(t, "  "), ld.why[l]);
-    else if (!fx_ok)
-        put(t, "  NO RAM FOR THE EFFECTS");
-    else {
-        q = put_int(put(t, "  DIST "), ds_amt);
-        q = put_int(put(q, "  DLY "), dl_send);
-        put(put(q, " "), DL_NAME[dl_div]);
+    if (ld.why[l][0]) {                  /* what went wrong with this lane's last sound, in the name's place */
+        put(put(put(t, LANE[l].name), "  "), ld.why[l]);
+        v[0] = 0;
     }
-    if (ld.kit_n && !net_busy())         /* the last load: how many came, how long it took */
-        put_sec(put(put_int(put(put_int(v, ld.kit_got), "/"), ld.kit_n), " IN "), ld.kit_ms);
-    row(LANE_Y + NLANE * LANE_H + 2 + ROW, t, C_MID, v, C_MID);
+    row(LANE_Y + NLANE * LANE_H + 2, t, ld.why[l][0] ? C_MID : C_TXT, v, C_MID);
+    {   /* the four knobs: what each does, its value (and the effects' RAM, if they had none) */
+        static const char *const KN[4] = {"K1 SWING", "K2 STEPS", "K3 DIST", "K4 DELAY"};
+        int k;
+        cv_begin(240, 26, C_BLACK);
+        for (k = 0; k < 4; k++) {
+            int32_t x = 4 + k * 59;
+            if (k == 0)
+                put(put_int(v, swing), "%");
+            else if (k == 1)
+                put_int(v, len);
+            else if (!fx_ok)
+                put(v, "NO RAM");
+            else if (k == 2)
+                put_int(v, ds_amt);
+            else
+                put(put(put_int(v, dl_send), " "), DL_NAME[dl_div]);
+            cv_text(x, 1, &FONT_XS, KN[k], C_LOW);
+            cv_text(x, 13, &FONT_XS, v, C_TXT);
+        }
+        cv_blit(0, (uint32_t)(LANE_Y + NLANE * LANE_H + 2 + ROW + 1));
+    }
     if (now < ui.msg_until)
         row(240 - ROW - 1, ui.msg[0], C_TXT, ui.msg[1], C_MID);
     else
-        row(240 - ROW - 1, "REC DICE ARP LANE FX PUNCH", C_LOW, "SEQ PATTERN", C_LOW);
+        row(240 - ROW - 1, "REC DICE ARP LANE FX PUNCH", C_LOW, "SEQ PATTERN", C_LOW);   /* (PRESET: BPM) */
 }
 
 /* FX held: the map of the white keys, the mutes, the macros */
@@ -1173,8 +1190,13 @@ void app_frame(void)
     g_poll();
     if (!ui.rolled_once && plat_wifi_state() == WIFI_CONNECTED && !net_busy())
         roll(0xFFu);                     /* the first kit, as soon as there is a network */
-    if (ld.done) {
+    if (ld.done) {                       /* a load ended: how many came and how long it took, for a while */
+        char a[32], b[32];
         ld.done = 0;
+        put(put_int(put(put_int(put(a, "LOADED "), ld.kit_got), " OF "), ld.kit_n), "");
+        put_sec(put(b, "IN "), ld.kit_ms);
+        app_say(a, b);
+        ui.msg_until = plat_ms() + 3000u;
         ui.redraw = 1;
     }
     if (playhead != last_head || net_busy() || ui.fx) {
