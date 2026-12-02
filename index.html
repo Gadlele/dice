@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DICE · firmware for the M-VAVE FM-1</title>
 <meta name="description" content="A drum machine for the M-VAVE FM-1 that downloads its own sounds over WiFi: roll the dice for a new kit, lock what you like, roll the rest.">
-<meta property="og:title" content="DICE 0.9.3">
+<meta property="og:title" content="DICE 0.9.4">
 <meta property="og:description" content="A drum machine for the M-VAVE FM-1 that downloads its own sounds over WiFi: roll the dice for a new kit, lock what you like, roll the rest.">
 <meta property="og:image" content="img/device.png">
 <link rel="icon" href="img/icon.png">
@@ -104,7 +104,7 @@ footer p { margin: 0 0 10px; max-width: 70em; } footer a { color: var(--mid); }
   </header>
   <div class="hero">
     <div>
-      <div class="kicker">Firmware for the M-VAVE FM-1 · 0.9.3</div>
+      <div class="kicker">Firmware for the M-VAVE FM-1 · 0.9.4</div>
       <h1>DICE</h1>
       <p class="lead">A drum machine that fetches its sounds itself, over WiFi, from about 560 free drum hits. Roll the dice for a new kit, lock the sounds you like, roll the rest; eight lanes, up to 64 steps, swing, a distortion and a delay in time, punch-in effects and patterns that write and mutate themselves.</p>
       <div class="cta">
@@ -121,14 +121,15 @@ footer p { margin: 0 0 10px; max-width: 70em; } footer a { color: var(--mid); }
 <section>
   <div class="wrap news">
     <div class="body">
-      <h2>What's new in 0.9.3</h2>
+      <h2>What's new in 0.9.4</h2>
       <p class="date">2026-12-02</p>
-<ul><li><b>The die, in 3D</b>: at power-on a die tumbles in, bounces, lands on six and turns to face you; the six's pips, two rows of three, light in turn like a sequencer's steps, then all together as DICE appears. Then the same die stays on every screen as a watermark, faint behind everything: it turns a quarter a bar, swells on each beat, and tumbles while a roll downloads.</li><li><b>WiFi from the computer</b>: the site's WiFi page sets the FM-1's network over USB (Chrome or Edge), the password typed on the computer's keyboard.</li></ul>
+<ul><li>The die no longer turns behind the screens: it stays, still and faint, behind the WiFi pages alone.</li></ul>
     </div>
     <aside class="versions">
       <h3>Versions</h3>
       <ul>
-      <li><b>0.9.3</b><span>2026-12-02</span> <em>latest</em></li>
+      <li><b>0.9.4</b><span>2026-12-02</span> <em>latest</em></li>
+      <li><b>0.9.3</b><span>2026-12-02</span></li>
       <li><b>0.9.2</b><span>2026-12-02</span></li>
       <li><b>0.9.1</b><span>2026-12-02</span></li>
       <li><b>0.9</b><span>2026-12-02</span></li>
@@ -149,7 +150,7 @@ footer p { margin: 0 0 10px; max-width: 70em; } footer a { color: var(--mid); }
 <section>
   <div class="wrap">
     <h2>Eight lanes, one die</h2>
-    <p class="sub">The white keys are the 16 steps of the page shown, the black keys pick a lane and play it. REC rolls the dice for every lane not locked, ARP rolls the lane picked, SAVE locks it. The screen draws each lane's sound behind its name; a faint die turns behind everything, a quarter a bar, swelling on the beat.</p>
+    <p class="sub">The white keys are the 16 steps of the page shown, the black keys pick a lane and play it. REC rolls the dice for every lane not locked, ARP rolls the lane picked, SAVE locks it. The screen draws each lane's sound behind its name and the step playing as a lit column.</p>
     <figure class="device"><img src="img/device.png" alt="The FM-1's panel running DICE" loading="lazy">
       <figcaption>DICE running on a simulated FM-1, the same code the instrument runs. <a href="try/">Play it</a>.</figcaption></figure>
   </div>
@@ -167,7 +168,7 @@ footer p { margin: 0 0 10px; max-width: 70em; } footer a { color: var(--mid); }
       <div class="feature" style="--c:#5fb4e8"><h3>Distortion and delay</h3><p>A soft distortion on the whole mix and a dark delay in time with the tempo: 1/16, 1/8, dotted 1/8 or 1/4.</p></div>
       <div class="feature" style="--c:#b092ff"><h3>Punch-in effects</h3><p>Hold <b>FX</b>: the white keys hold Felucca's REPEAT, REVERSE, filters, TAPE STOP, FREEZE, OCT, FLANGER, PHASER and the throws; the black keys mute lanes. The screen draws the effects held.</p></div>
       <div class="feature" style="--c:#d4e86a"><h3>Patterns that write themselves</h3><p><b>SEQ</b>: Fantasma 2.0's generator. A whole kit as euclidean rhythms, turned, mutating every few bars by an amount, with a feel; a pattern at random, and back.</p></div>
-      <div class="feature" style="--c:#e8e2d0"><h3>A screen that draws</h3><p>Each lane's sound drawn behind its name, the step playing as a lit column, the knobs as arcs, a die in 3D that rolls in at power-on and stays faint behind everything.</p></div>
+      <div class="feature" style="--c:#e8e2d0"><h3>A screen that draws</h3><p>Each lane's sound drawn behind its name, the step playing as a lit column, the knobs as arcs, and a die in 3D that rolls in at power-on and lands on six, its pips lighting like a sequencer's steps.</p></div>
       <div class="feature" style="--c:#ffb547"><h3>WiFi from the computer</h3><p>Connect by USB and set the network on the <a href="wifi/">WiFi page</a>, the password typed on a real keyboard; or on the FM-1 itself. It remembers the networks.</p></div>
     </div>
   </div>
@@ -225,7 +226,6 @@ footer p { margin: 0 0 10px; max-width: 70em; } footer a { color: var(--mid); }
       <figure><img src="img/pattern.png" alt="SEQ" loading="lazy" width="240" height="240"><figcaption><b>SEQ</b> · the pattern generator, 32 steps</figcaption></figure>
       <figure><img src="img/fx.png" alt="FX" loading="lazy" width="240" height="240"><figcaption><b>FX</b> · REVERSE held</figcaption></figure>
       <figure><img src="img/fx2.png" alt="FX" loading="lazy" width="240" height="240"><figcaption><b>FX</b> · REVERSE and LPF together</figcaption></figure>
-      <figure><img src="img/nets.png" alt="SEL" loading="lazy" width="240" height="240"><figcaption><b>SEL</b> · the networks around</figcaption></figure>
     </div>
   </div>
 </section>
@@ -250,7 +250,7 @@ footer p { margin: 0 0 10px; max-width: 70em; } footer a { color: var(--mid); }
     <h2>Ready?</h2>
     <p class="sub" style="margin-inline:auto">Try it first in the browser, no FM-1 needed, or install it now.</p>
     <div class="cta">
-      <a class="btn primary" href="install/">Install DICE 0.9.3</a>
+      <a class="btn primary" href="install/">Install DICE 0.9.4</a>
       <a class="btn ghost" href="try/">Try it in your browser</a>
       <a class="btn ghost" href="https://github.com/Gadlele/dice">Source on GitHub</a>
     </div>
