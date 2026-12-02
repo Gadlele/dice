@@ -1,0 +1,268 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only
+     The installer of {{NAME}} {{VERSION}}, with the look and steps of Gadlele's other installers (Fantasma's
+     web/site/install.html) around fm1-base's installer script (base/web/installer.html, MPL-2.0: Charles Vestal; Leo
+     Kuroshita, Hügelton Instruments), which tools/make_install.py puts in <!--INSTALLER-SCRIPT--> with fm1pkg.js,
+     fm1ota.js and the package's metadata. The script fills every [data-t] element with its own words (English or
+     Japanese) and needs the ids it uses: lang, mbootopt, mboot, go, bar, status, alert, log, portpick, portlist,
+     pickstatus, stocklink, stockfile, stockgo, reportgo, reportcopy, reportstatus, report, appask*, confirm*, bakok. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install {{NAME}} {{VERSION}}</title>
+<meta name="description" content="Install {{NAME}} {{VERSION}} on your M-VAVE FM-1 from the browser, over USB.">
+<link rel="icon" href="../img/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+:root { --bg: #0e1118; --panel: #161a24; --rule: #272d3b; --text: #eef0f5; --mid: #9aa3b5; --accent: #ffb547;
+        --on-accent: #1b1200; --glow: rgba(255, 181, 71, .22); --warn: #f07a9c; --warn-bg: rgba(240, 122, 156, .08);
+        --err: #ff8a8a; --good: #7fd6c2; --body: 'IBM Plex Sans', system-ui, sans-serif;
+        --display: 'Barlow Semi Condensed', 'IBM Plex Sans', sans-serif; --mono: 'IBM Plex Mono', ui-monospace, monospace;
+        color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { background: var(--bg); }
+body { margin: 0; color: var(--text); font: 16px/1.6 var(--body); }
+a { color: var(--accent); text-underline-offset: 3px; }
+main { max-width: 680px; margin: 0 auto; padding: 0 16px 64px; }
+header.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 0; }
+header.top .brand { display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none;
+                    font: 700 18px/1 var(--display); letter-spacing: .06em; text-transform: uppercase; }
+header.top .brand img { width: 28px; height: 28px; }
+header.top nav { display: flex; gap: 18px; font-size: 14px; align-items: center; }
+header.top nav a { color: var(--mid); text-decoration: none; }
+header.top nav a:hover { color: var(--text); }
+button.lang { background: none; color: var(--mid); border: 1px solid var(--rule); border-radius: 99px; padding: 4px 10px;
+              min-height: 0; font: 13px var(--body); }
+.hero { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 24px; align-items: center; padding: 24px 0 8px; }
+.hero img { width: 132px; height: 132px; image-rendering: pixelated; border-radius: 14px; border: 1px solid var(--rule); background: #000; }
+.hero h1 { margin: 0; font: 700 clamp(30px, 6vw, 44px)/1.05 var(--display); letter-spacing: .02em; }
+.hero h1 span { color: var(--accent); }
+.hero p { margin: 8px 0 0; color: var(--mid); }
+@media (max-width: 520px) { .hero { grid-template-columns: 1fr; } .hero img { width: 104px; height: 104px; } }
+.note { border: 1px solid var(--warn); background: var(--warn-bg); border-radius: 12px; padding: 14px 16px; margin: 20px 0 8px; font-size: 15px; }
+.note p { margin: 0 0 8px; } .note p:last-child { margin: 0; }
+.browser { font-size: 13px; color: var(--mid); margin: 12px 0 0; }
+.browser.bad { color: var(--err); font-weight: 600; }
+section.step { border-top: 1px solid var(--rule); padding: 28px 0 8px; }
+section.step h2 { display: flex; align-items: center; gap: 12px; margin: 0 0 10px; font: 700 20px/1.2 var(--display); }
+section.step h2 .n { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+                     background: var(--accent); color: var(--on-accent); font: 700 15px/1 var(--display); }
+section.step h2 small { font: 400 14px var(--body); color: var(--mid); }
+section.step > p { margin: 0 0 12px; }
+.card { background: var(--panel); border: 1px solid var(--rule); border-radius: 14px; padding: 18px; margin: 8px 0; }
+.card.main { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset, 0 0 32px var(--glow); }
+.card > :first-child { margin-top: 0; }
+.card p { margin: 0 0 12px; }
+.card h3 { margin: 0 0 8px; font: 700 15px/1.3 var(--display); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.card.official h3 { color: var(--text); }
+.check { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; align-items: start; margin: 0 0 10px; cursor: pointer; }
+.check input { width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--accent); }
+.small { font-size: 13px; color: var(--mid); }
+button { font: 600 15px/1 var(--body); background: var(--accent); color: var(--on-accent); border: 0; border-radius: 10px;
+         padding: 13px 20px; cursor: pointer; min-height: 44px; }
+button.ghost, button.plain { background: transparent; color: var(--text); border: 1px solid var(--rule); }
+button:hover:not(:disabled) { filter: brightness(1.1); }
+button:disabled { opacity: .35; cursor: default; }
+button:focus-visible, input:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin: 12px 0; }
+.build { font: 13px/1.6 var(--mono); color: var(--mid); overflow-wrap: anywhere; }
+.build b { color: var(--text); font-weight: 600; }
+.ok { color: var(--good); } .bad { color: var(--err); }
+progress { width: 100%; height: 8px; margin: 14px 0 0; appearance: none; border: 0; border-radius: 99px; background: var(--rule); overflow: hidden; }
+progress::-webkit-progress-bar { background: var(--rule); border-radius: 99px; }
+progress::-webkit-progress-value { background: var(--accent); border-radius: 99px; }
+progress::-moz-progress-bar { background: var(--accent); }
+#status { min-height: 1.6em; margin: 10px 0 0; font-weight: 600; }
+#alert { color: var(--err); font-weight: 600; margin: 0; }
+#alert:empty { display: none; }
+#gate { color: var(--warn); font-size: 14px; margin: 8px 0 0; }
+#gate:empty { display: none; }
+#log { font: 12px/1.5 var(--mono); color: var(--mid); white-space: pre-wrap; max-height: 220px; overflow: auto;
+       margin: 10px 0 0; padding: 8px 10px; border: 1px solid var(--rule); border-radius: 8px; }
+#log:empty { display: none; }
+#portlist { list-style: none; padding: 0; }
+#portlist li { display: flex; gap: 10px; align-items: center; margin: 0 0 6px; }
+input[type=file] { font: inherit; font-size: 14px; color: var(--mid); max-width: 100%; }
+ol.help { padding-left: 20px; margin: 0; } ol.help li { margin: 0 0 10px; }
+.opt { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 8px; }
+.opt input { margin-top: 6px; accent-color: var(--accent); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+textarea { width: 100%; font: 12px/1.4 var(--mono); color: var(--text); background: var(--bg); border: 1px solid var(--rule);
+           border-radius: 8px; padding: 8px; }
+dialog { max-width: 460px; border: 1px solid var(--rule); border-radius: 14px; padding: 22px; background: var(--panel); color: var(--text); }
+dialog::backdrop { background: rgba(0, 0, 0, .6); }
+dialog h2 { margin: 0 0 12px; font: 700 20px/1.2 var(--display); }
+dialog .row { justify-content: flex-end; margin: 20px 0 0; }
+.backup { border: 1px solid var(--warn); border-radius: 10px; padding: 10px 12px; margin: 0 0 12px; }
+footer { border-top: 1px solid var(--rule); margin-top: 36px; padding-top: 20px; font-size: 13px; color: var(--mid); }
+footer p { margin: 0 0 10px; } footer a { color: var(--mid); }
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <a class="brand" href="../"><img src="../img/icon.png" alt="">{{NAME}}</a>
+    <nav><a href="../">Home</a><a href="../try/">Try it</a><a href="../wifi/">WiFi</a><a href="{{REPO}}">Source</a>
+      <button type="button" class="lang" id="lang" lang="ja">日本語</button></nav>
+  </header>
+
+  <div class="hero">
+    <img src="../img/splash.gif" alt="{{NAME}}'s power-on: a die lands on six">
+    <div>
+      <h1>Install {{NAME}} <span>{{VERSION}}</span></h1>
+      <p>A drum machine for the M-VAVE FM-1 that downloads its own sounds over WiFi. Installs from this page over USB, in
+        Chrome or Edge. No extra hardware.</p>
+    </div>
+  </div>
+
+  <div class="note">
+    <p><b>Custom firmware, a beta, at your own risk.</b> {{NAME}} is built on fm1-base, not made or supported by M-VAVE.
+      It was tested in the computer and in a simulated FM-1, not yet on an FM-1; it comes with no warranty.</p>
+    <p><b>Safety nets:</b> the installer checks the package before writing and asks the FM-1 what it runs afterwards; an
+      interrupted install resumes; the stock firmware can be put back from the last card on this page.</p>
+  </div>
+  <p class="browser" id="browser">Checking the browser…</p>
+
+  <section class="step" aria-labelledby="s1">
+    <h2 id="s1"><span class="n">1</span>Before you start</h2>
+    <p>Tick each box. Install stays off until all three are ticked.</p>
+    <label class="check"><input type="checkbox" class="pre"><span>I use a <b>data</b> USB cable (some only charge),
+      plugged <b>straight into the computer</b>, no hub or dock.</span></label>
+    <label class="check"><input type="checkbox" class="pre"><span>I will <b>not unplug, close this tab or let the
+      computer sleep</b> while it writes (a few minutes).</span></label>
+    <label class="check"><input type="checkbox" class="pre"><span>I understand this is <b>custom firmware</b>, a beta,
+      and I install it at my own risk. What the firmware on the FM-1 now has saved may be lost.</span></label>
+  </section>
+
+  <section class="step" aria-labelledby="s2">
+    <h2 id="s2"><span class="n">2</span>The {{NAME}} build</h2>
+    <p class="build" id="build"><b>{{NAME}} {{VERSION}}</b></p>
+  </section>
+
+  <section class="step" aria-labelledby="s3">
+    <h2 id="s3"><span class="n">3</span>Connect</h2>
+    <p>Connect the FM-1 by USB and switch it on; whatever firmware it runs, leave it running (no update mode needed).
+      Close other programs and tabs that use MIDI (a DAW, an editor, another installer). The browser asks to allow
+      <b>MIDI with SysEx</b>: allow it.</p>
+  </section>
+
+  <section class="step" aria-labelledby="s4">
+    <h2 id="s4"><span class="n">4</span>Install</h2>
+    <div class="card main">
+      <h3>Install {{NAME}} {{VERSION}}</h3>
+      <p class="small">The FM-1 checks the package and switches to update mode, then writes it and restarts; the page
+        then asks it what it runs, to be sure. When it says it is done, the FM-1 is ready: join a network on the
+        <a href="../wifi/">WiFi page</a> or with SEL on the FM-1.</p>
+      <div id="mbootopt" hidden>
+        <p class="opt"><input type="checkbox" id="mboot"><label for="mboot" data-t="mboot"></label></p>
+        <p class="small"><span data-t="mbootwhy"></span>
+          <a href="https://github.com/jvitkauskas/m-bootloader" target="_blank" rel="noopener">github.com/jvitkauskas/m-bootloader<span class="sr" data-t="newtab"> (opens in a new tab)</span></a></p>
+      </div>
+      <div class="row"><button type="button" id="go" disabled data-t="install">Install</button></div>
+      <p id="gate" role="status"></p>
+      <label class="sr" for="bar" data-t="progress">Progress</label>
+      <progress id="bar" max="100" value="0"></progress>
+      <p id="status" role="status"></p>
+      <p id="alert" role="alert"></p>
+      <details><summary class="small">Details</summary><pre id="log"></pre></details>
+      <div id="portpick" hidden>
+        <h3 data-t="pickh">Is the FM-1 under another name?</h3>
+        <p class="small" data-t="pickwhy"></p>
+        <ul id="portlist" class="small"></ul>
+        <p id="pickstatus" role="status"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="step" aria-labelledby="s5">
+    <h2 id="s5">If something goes wrong</h2>
+    <ol class="help">
+      <li><b>The install stopped.</b> Replug the USB cable and press Install again: the FM-1 stays in update mode
+        until the write is finished, and the page picks up where it was.</li>
+      <li><b>The FM-1 does not start properly.</b> Switch it on while holding <b>REC</b>: it starts in update mode,
+        ready for a new install from this page. With m-bootloader installed (the option above), hold <b>PLAY</b>
+        while switching on for its recovery menu.</li>
+      <li><b>It still won't start.</b> <span data-t="brick"></span>
+        <a href="https://github.com/hugelton/felucca-bsp/tree/main/tools" data-t="bricklink">recovering an FM-1 that won't start</a></li>
+      <li><b>{{NAME}} crashed.</b> Leave it on, connect it by USB and read its crash report below; copy it into
+        <a href="{{REPO}}/issues" target="_blank" rel="noopener">an issue</a> with what you were doing.</li>
+    </ol>
+    <div class="card">
+      <h3 data-t="reporth">Report a problem</h3>
+      <p class="small" data-t="reportwhy"></p>
+      <div class="row"><button type="button" class="ghost" id="reportgo" data-t="reportread">Read the crash report</button>
+        <button type="button" class="ghost" id="reportcopy" hidden data-t="reportcopy">Copy</button></div>
+      <p id="reportstatus" class="small" role="status"></p>
+      <label class="sr" for="report" data-t="reportlabel">Crash report</label>
+      <textarea id="report" readonly hidden rows="14"></textarea>
+    </div>
+  </section>
+
+  <section class="step" aria-labelledby="s6">
+    <h2 id="s6">Go back to the stock firmware</h2>
+    <div class="card official">
+      <h3 data-t="stockh">Back to the stock firmware</h3>
+      <p class="small" data-t="stockwhy"></p>
+      <ol class="help small">
+        <li><span data-t="stock1"></span> <a id="stocklink" href="https://yms-file-store.oss-cn-hongkong.aliyuncs.com/software/firmware/FM-1.fwsc">FM-1.fwsc</a></li>
+        <li><label for="stockfile" data-t="stock2">Choose the file you downloaded:</label><br><input type="file" id="stockfile" accept=".fwsc"></li>
+        <li data-t="stock3"></li>
+      </ol>
+      <div class="row"><button type="button" class="ghost" id="stockgo" disabled data-t="stockinstall">Install the stock firmware</button></div>
+      <p class="small">Or with M-VAVE's own updater, M-UPGRADE (Downloads → PC Software → M-UPGRADE):
+        <a href="https://www.m-vave.com/download" target="_blank" rel="noopener">www.m-vave.com/download<span class="sr" data-t="newtab"> (opens in a new tab)</span></a></p>
+    </div>
+  </section>
+
+  <footer>
+    <p>{{NAME}} {{VERSION}} by Gadlele is free software under the <a href="../firmware/LICENSE">GPL-3.0</a>, with
+      <b>no warranty</b>. Source: <a href="{{REPO}}">{{REPO_SHORT}}</a>.</p>
+    <p>Built on <a href="https://github.com/charlesvestal/fm1-base">fm1-base</a> by Charles Vestal and felucca-bsp, from
+      Felucca by Leo Kuroshita (@kurogedelic), Hügelton Instruments; this installer is fm1-base's. m-bootloader by
+      Julius Vitkauskas (MIT). <a href="../firmware/LICENSING.md">LICENSING.md</a>.</p>
+    <p>M-VAVE and FM-1 are trademarks of their respective owners. {{NAME}} is independent and not affiliated with,
+      endorsed by or supported by them.</p>
+  </footer>
+</main>
+
+<dialog id="appask" aria-labelledby="appaskh">
+  <form method="dialog">
+    <h2 id="appaskh"></h2>
+    <div id="appaskt"></div>
+    <div class="row" id="appaskrow"></div>
+  </form>
+</dialog>
+<dialog id="confirm" aria-labelledby="confirmh">
+  <form method="dialog">
+    <h2 id="confirmh" data-t="confirmh"></h2>
+    <p class="backup"><strong data-t="bakh">Back up first.</strong> <span data-t="confirmbak"></span>
+      <a class="baklink" href="../backup/" target="_blank" rel="noopener"><span data-t="backuplink"></span></a></p>
+    <p class="opt"><input type="checkbox" id="bakok"><label for="bakok" data-t="bakok"></label></p>
+    <p data-t="confirm1"></p>
+    <p id="confirmboot" data-t="confirmboot"></p>
+    <div class="row"><button type="submit" class="plain" value="cancel" data-t="confirmcancel"></button>
+      <button type="submit" id="confirmgo" value="go" disabled data-t="confirmgo"></button></div>
+  </form>
+</dialog>
+
+<script>
+/* the page's own: the browser's check, and Install held back until the three boxes are ticked */
+(() => {
+  const br = document.getElementById("browser");
+  if (!navigator.requestMIDIAccess) { br.textContent = "This browser cannot talk to the FM-1: open the page in Chrome or Edge on a computer."; br.className = "browser bad"; }
+  else if (!window.isSecureContext) { br.textContent = "Open this page over https: the browser allows MIDI only there."; br.className = "browser bad"; }
+  else br.textContent = "Browser OK (Web MIDI available).";
+  const ticked = () => [...document.querySelectorAll(".pre")].every((c) => c.checked);
+  const gate = document.getElementById("gate"), go = document.getElementById("go");
+  const show = () => { gate.textContent = ticked() ? "" : "Tick the three boxes of step 1 first."; };
+  document.querySelectorAll(".pre").forEach((c) => c.addEventListener("change", show));
+  go.addEventListener("click", (e) => { if (!ticked()) { e.stopImmediatePropagation(); e.preventDefault(); show(); } }, true);
+  show();
+})();
+</script>
+<!--INSTALLER-SCRIPT-->
+</body>
+</html>
