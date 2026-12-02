@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- DICE: fm1-base's emulator page (base/web/emu/index.html) with a short guide: the section "guide" -->
 <!-- SPDX-License-Identifier: MPL-2.0
      Copyright (C) 2026 Charles Vestal -->
 <html lang="en">
@@ -82,6 +83,14 @@ a { color: var(--accent); }
 .help p, .help ul { margin: 0; max-width: 60ch; }
 .help ul { padding-left: 1.1rem; }
 kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); border: 1px solid var(--rule); border-radius: 4px; padding: 0 .3em; color: var(--ink); }
+.guide { margin: 1.6rem 0 1rem; padding: 1rem 1.2rem; border: 1px solid var(--rule); border-radius: 12px; background: var(--card); }
+.guide h2 { font: 600 1.3rem "Barlow Semi Condensed", "Barlow", sans-serif; margin: 0 0 .5rem; }
+.guide h3 { font: 600 1.05rem "Barlow Semi Condensed", "Barlow", sans-serif; margin: .8rem 0 .2rem; }
+.guide ul { margin: .2rem 0; padding-left: 1.2rem; }
+.guide li { margin: .15rem 0; }
+.guide .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0 1.6rem; }
+.guide .keys-help, .guide .note { margin: .8rem 0 0; }
+.guide .note { color: var(--muted); font-size: .95rem; }
 </style>
 </head>
 <body>
@@ -112,6 +121,48 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
   <button id="reset" type="button" aria-describedby="reset-why">Factory reset</button>
   <span id="reset-why" class="sr">Forget what was saved and start again from the factory settings</span>
 </div>
+
+<section class="guide" aria-labelledby="guide-h">
+  <h2 id="guide-h">A short guide</h2>
+  <p><b>Start.</b> Switch on: DICE joins a network (here a made-up one), downloads its first kit, eight sounds, and
+  shows each one's name and source under the lanes. Press <b>PLAY</b>.</p>
+  <div class="cols">
+    <div>
+      <h3>Steps</h3>
+      <ul>
+        <li><b>Black keys 1–8</b> pick a lane and play it: kick, snare, clap, closed hat, open hat, tom, perc, cymbal.</li>
+        <li><b>White keys</b> are the 16 steps of the page shown: a step on or off for the lane picked.</li>
+        <li><b>KNOB2</b> sets the length, 1–64 steps; <b>OCT- / OCT+</b> move between pages of 16.</li>
+        <li><b>KNOB1</b> the tempo. <b>HOME</b> clears the lane.</li>
+      </ul>
+      <h3>Sounds</h3>
+      <ul>
+        <li><b>REC</b> rolls the dice: a new sound for every lane not locked.</li>
+        <li><b>ARP</b> a new sound for the lane picked; <b>SAVE</b> locks it.</li>
+        <li>About 560 sounds, from free (CC0) sample libraries.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Effects</h3>
+      <ul>
+        <li><b>KNOB3</b> reverb, <b>KNOB4</b> delay, <b>ALGORITHM</b> the delay's time (1/16, 1/8, 1/8 dotted, 1/4).</li>
+        <li><b>Hold FX</b> for the punch-in effects: the white keys hold REPEAT, REVERSE, filters, TAPE STOP, FREEZE,
+        OCT, FLANGER, PHASER and the throws; the black keys mute lanes; the knobs are FILTER, CRUSH, THROW, DEPTH.
+        With a mouse, right-click FX (or Shift-click) to keep it held, then click the keys.</li>
+      </ul>
+      <h3>Pattern</h3>
+      <ul>
+        <li><b>SEQ</b> opens PATTERN: KNOB1 a whole kit as euclidean rhythms, KNOB2 turns it, SELECT one lane or all,
+        KNOB3 how often it mutates, KNOB4 how much, ALGORITHM the feel, HOME orbit or drift.</li>
+        <li><b>OCT+</b> a pattern at random, <b>OCT-</b> back to the one dialled. SEQ again goes back.</li>
+      </ul>
+    </div>
+  </div>
+  <p class="keys-help"><b>Keyboard:</b> Q–I and A–K the white keys, 1–0 the black keys, P PLAY, O REC, Esc HOME,
+  Z / X OCT- / OCT+, arrows SELECT.</p>
+  <p class="note">In the browser the sounds come from GitHub as on the FM-1, or from a copy beside this page where
+  GitHub cannot be reached (the screen says so); downloads here run at the computer's speed, not the FM-1's.</p>
+</section>
 
 <details class="speak" id="speak">
   <summary><h2>Screen Reader</h2></summary>

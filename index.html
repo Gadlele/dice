@@ -36,7 +36,7 @@ footer { margin-top: 48px; color: var(--dim); font-size: 14px; }
 <main>
   <h1>DICE</h1>
   <p class="lede">A drum machine for the M-VAVE FM-1 that fetches its own sounds over WiFi. Roll the dice for a new kit, lock the sounds you like, roll the rest.</p>
-  <p class="beta">Beta 0.1: not yet tried on an FM-1. Keep your usual firmware's installer at hand.</p>
+  <p class="beta">Beta 0.2: not yet tried on an FM-1. Keep your usual firmware's installer at hand.</p>
   <div class="actions">
     <a class="primary" href="install/">Install the beta</a>
     <a href="try/">Try it in your browser</a>
@@ -51,7 +51,7 @@ footer { margin-top: 48px; color: var(--dim); font-size: 14px; }
   </div>
 
   <h2>How it gets its sounds</h2>
-  <p>Each lane (kick, snare, clap, closed and open hat, tom, perc, cymbal) draws a one-shot of its kind from <a href="https://github.com/alex-esc/sample-pi">sample-pi</a>, Sonic Pi's samples (CC0). The FM-1 downloads the FLAC from GitHub over HTTPS, only the start of the file it can use, and decodes it as it arrives: mono, 22.05 kHz, trimmed to the lane, kept in RAM. A new sound comes in while the pattern plays.</p>
+  <p>Each lane (kick, snare, clap, closed and open hat, tom, perc, cymbal) draws a one-shot of its kind from about 560 drum sounds gathered from free sample libraries, all CC0: <a href="https://github.com/alex-esc/sample-pi">sample-pi</a>, the <a href="https://github.com/stargatedaw/stargate-sample-pack">Stargate sample pack</a>, <a href="https://github.com/sgossner/VCSL">VCSL</a>, <a href="https://github.com/sfzinstruments/virtuosity_drums">Virtuosity Drums</a>, <a href="https://github.com/d0kt0r0/cybernetic-samples">cybernetic-samples</a>, <a href="https://github.com/sfzinstruments/karoryfer.frankensnare">Frankensnare</a> and the <a href="https://github.com/BillyDM/meadowlark-factory-library">Meadowlark factory library</a>. They are made ready for the FM-1 in advance (22.05 kHz ADPCM, trimmed and levelled) and live on the repository's <a href="https://github.com/Gadlele/dice/tree/sounds">sounds branch</a>: the FM-1 downloads about 35 KB for a whole kit, and a new sound comes in while the pattern plays. <a href="https://github.com/Gadlele/dice/blob/sounds/CREDITS.md">Credits</a>.</p>
   <p class="muted">Join a network from the FM-1 itself: SEL lists the networks, the password is typed on the panel.</p>
 
   <h2>The controls</h2>
