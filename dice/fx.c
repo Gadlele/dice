@@ -24,6 +24,22 @@
 
 /* ---- helpers: Q15 gains on samples kept within +-2^17 (no 32-bit overflow, no 64-bit multiply) */
 static inline int32_t fx_clip(int32_t x, int32_t m) { return x < -m ? -m : x > m ? m : x; }
+/* the output's limit: the FM-1 takes 24 bits (full scale 8388607) and does not clip what goes past, it wraps (a
+ * loud mix then crackles); up to T (-4 dBFS) a sample passes as it is, above it bends softly towards full scale
+ * and never reaches it: y = T + R e / (e + R), e how far past T, in 256ths (32-bit throughout). (T not 4194304:
+ * minus that, a constant the build would take for a ROM address.) */
+static inline int32_t fx_limit(int32_t x)
+{
+    const uint32_t T = 0x500000u, RS = 12287u;             /* -4 dBFS; (full scale - T) / 256 */
+    uint32_t a = x < 0 ? (uint32_t)-x : (uint32_t)x, es;
+    if (a <= T)
+        return x;
+    es = (a - T) >> 8;
+    if (es > 262143u)
+        es = 262143u;
+    a = T + ((RS * es / (es + RS)) << 8);
+    return x < 0 ? -(int32_t)a : (int32_t)a;
+}
 static inline int32_t gq15(int32_t x, int32_t g)                 /* x * g / 32768, g 0..32768 */
 {
     return (fx_clip(x, 131071) >> 2) * g >> 13;

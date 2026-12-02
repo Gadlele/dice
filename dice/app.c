@@ -219,7 +219,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         }
         fx_block(mixbuf, m);
         for (i = 0; i < m; i++) {
-            int32_t x = fx_clip(mixbuf[i], 262143) * (int32_t)(master_q12 >> 2) / 8;   /* (as before: x * MASTER / 32) */
+            int32_t x = fx_limit(fx_clip(mixbuf[i], 262143) * (int32_t)(master_q12 >> 2) / 8);   /* (x * MASTER / 32,
+                                                                                         * kept within 24 bits) */
             lr[2 * (j + i)] = x;
             lr[2 * (j + i) + 1] = x;
         }
@@ -928,7 +929,13 @@ static void draw_nets(void)
     q = put_kb(put(q, " OF "), shim_heap_size);
     if (ld.peak)
         q = put_kb(put(q, "  LOAD PEAK "), ld.peak);
-    row(4 + 15 * ROW, t, C_MID, fx_ok ? "FX OK" : "FX: NO RAM", fx_ok ? C_MID : C_TXT);
+    {   /* the audio's load (of its time) and its dropouts since the start; the effects' buffers if they had none */
+        char c[32];
+        put_int(put(put_int(put(c, "CPU "), (int32_t)plat_cpu_pct()), "% XRUN "), (int32_t)plat_xruns());
+        if (!fx_ok)
+            put(q, "  FX: NO RAM");
+        row(4 + 15 * ROW, t, C_MID, c, plat_xruns() ? C_TXT : C_MID);
+    }
     row(4 + 16 * ROW, RULE, C_LOW, 0, 0);
     row(4 + 17 * ROW, plat_ms() < ui.msg_until ? ui.msg[0] : "SELECT PICK SAVE JOIN FX LOOK SEL BACK",
         plat_ms() < ui.msg_until ? C_TXT : C_LOW, plat_ms() < ui.msg_until ? ui.msg[1] : 0, C_MID);

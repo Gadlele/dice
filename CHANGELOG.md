@@ -2,6 +2,13 @@
 
 DICE's versions, newest first. All of them are betas: none has been tried on an FM-1 yet.
 
+## 0.9.7 — 2026-12-02
+
+- **The output kept within 24 bits**: past -4 dBFS a loud mix now bends softly towards full scale. The FM-1
+  wraps what goes past full scale instead of clipping it, which crackles.
+- The WiFi page (SEL) shows the audio's load (CPU %) and its dropouts since the start (XRUN), to find what makes a
+  loud pattern sound bad on the FM-1.
+
 ## 0.9.6 — 2026-12-02
 
 - **More delay times**: ALGORITHM picks 1/32, 1/16 triplet, 1/16, 1/8 triplet, 1/8, 1/4 triplet, dotted 1/8 or 1/4
