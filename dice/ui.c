@@ -486,7 +486,7 @@ static void draw_fx(void)
     keys(240 - ROW - 1, "WHITE: effects  BLACK: mute  K1-4: macros");
 }
 
-/* SEQ: PATTERN: the generator's values, each with a bar for how far it is turned; the whole pattern, small (up to 64
+/* SEQ: PATTERN: the generator's values; the whole pattern, small (up to 64
  * steps): a lane a row, its colour at the left, the one picked on a lighter ground, the playhead a column */
 static void param(int y, const char *key, const char *what, const char *val, int32_t frac, int on)
 {
@@ -494,11 +494,7 @@ static void param(int y, const char *key, const char *what, const char *val, int
     cv_begin(240, ROW, C_BLACK);
     x = cv_text(4, 0, &FONT_XS, key, C_MID);
     cv_text(x + 5, 0, &FONT_XS, what, C_LOW);
-    if (frac >= 0) {
-        cell(124, 4, 52, 5, C_CELL, C_BLACK);
-        if (frac)
-            cell(124, 4, 4 + frac * 48 / 256, 5, on ? C_ON : C_LOW, C_BLACK);
-    }
+    (void)frac;
     cv_text(236 - text_w(&FONT_XS, val), 0, &FONT_XS, val, on ? C_TXT : C_MID);
     cv_blit(0, (uint32_t)y);
 }
