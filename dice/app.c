@@ -1041,20 +1041,25 @@ static void draw_gen(void)
     put_int(t, gen.feel);
     row(24 + 5 * ROW, "ALGO FEEL", C_MID, t, C_TXT);
     row(24 + 6 * ROW, "HOME MODE", C_MID, MODE[gen.mode & 1u], C_TXT);
-    for (l = 0; l < NLANE; l++) {        /* the whole pattern, small (up to 64 steps), the page on the keys marked */
-        cv_begin(240, 8, C_BLACK);
+    for (l = 0; l < NLANE; l++) {        /* the whole pattern, small (up to 64 steps), centred; the page on the keys
+                                          * marked under it; the lane picked on a lighter ground, its colour at the edge */
+        int sel = l == ui.sel;
+        cv_begin(240, 8, sel ? RGB(52, 58, 76) : C_BLACK);
+        if (sel) {
+            cv_rect(0, 0, 3, 8, LANE[l].rgb);
+            cv_rect(237, 0, 3, 8, LANE[l].rgb);
+        }
         for (i = 0; i < len; i++) {
-            int32_t x0 = 50 + i * 186 / len, x1 = 50 + (i + 1) * 186 / len, w = x1 - x0 - (len > 32 ? 0 : 1);
+            int32_t x0 = 20 + i * 200 / len, x1 = 20 + (i + 1) * 200 / len, w = x1 - x0 - (len > 32 ? 0 : 1);
             uint8_t x = vel[l][i];
             if (w < 1)
                 w = 1;
             cv_rect(x0, 1, w, 5, x ? (x >= 90 ? LANE[l].rgb : dim(LANE[l].rgb)) : i % 4 == 0 ? C_CELL4 : C_CELL);
-            if ((uint32_t)i >= base && (uint32_t)i < base + 16u)
+            if (pages() > 1 && (uint32_t)i >= base && (uint32_t)i < base + 16u)
                 cv_rect(x0, 7, x1 - x0, 1, C_MID);
             if (playing && (uint32_t)i == playhead)
                 cv_rect(x0, 6, w, 2, C_TXT);
         }
-        cv_rect(4, 2, 40, 4, l == ui.sel ? LANE[l].rgb : C_BLACK);
         cv_blit(0, (uint32_t)(24 + 7 * ROW + 4 + l * 8));
     }
     if (plat_ms() < ui.msg_until)
